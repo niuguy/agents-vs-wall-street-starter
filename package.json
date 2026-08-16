@@ -3,12 +3,19 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=20.11"
+  },
   "scripts": {
+    "check:baseline": "node scripts/check-baseline.mjs",
     "setup:entry": "node scripts/setup-entry.mjs",
     "check:entry": "node scripts/check-entry.mjs",
     "check:forecasts": "node scripts/check-forecasts.mjs submission",
     "check:submission": "npm run check:entry && npm run check:forecasts",
-    "test:starter": "python3 -m unittest discover -s starter -p 'test_*.py'"
+    "test:starter": "python3 -m unittest discover -s starter -p 'test_*.py'",
+    "test:node": "node --test tests/*.test.mjs",
+    "test": "npm run test:starter && npm run test:node",
+    "lint": "node --check scripts/*.mjs && node --check tests/*.mjs"
   },
   "dependencies": {
     "xlsx": "^0.18.5"
