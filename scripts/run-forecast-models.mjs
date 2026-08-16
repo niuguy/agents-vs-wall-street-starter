@@ -13,6 +13,8 @@ import {
   selectForecastMethods,
   selectedBacktestPortfolio,
 } from "../src/forecasting/model-comparison.mjs";
+import { assertForecastGates, runForecastGates } from "../src/validation/forecast-gates.mjs";
+import { writeValidationArtifacts } from "../src/validation/validation-report.mjs";
 
 const repositoryRoot = path.resolve(import.meta.dirname, "..");
 const checkOnly = process.argv.includes("--check");
@@ -46,18 +48,20 @@ const bundle = buildChallengeForecasts({
   backtestRecords: [...baselineRecords, ...candidateRecords],
   asOf,
 });
+const gates = assertForecastGates(await runForecastGates({ bundle, companies, inventory, asOf }));
 if (bundle.forecasts.length !== 12 || bundle.forecasts.some((forecast) => !Number.isFinite(forecast.pointEstimate))) {
   throw new Error("Forecast model run did not produce 12 finite challenge outputs");
 }
 if (!checkOnly) {
-  await writeForecastArtifacts(
-    { bundle, selections, portfolio },
-    path.join(repositoryRoot, "research", "forecasts"),
-  );
+  const outputDirectory = path.join(repositoryRoot, "research", "forecasts");
+  await Promise.all([
+    writeForecastArtifacts({ bundle, selections, portfolio }, outputDirectory),
+    writeValidationArtifacts(gates, outputDirectory),
+  ]);
 }
 for (const forecast of bundle.forecasts) {
   console.log(`${forecast.metricId}: ${forecast.pointEstimate} ${forecast.unit} (${forecast.methodId})`);
 }
 console.log(
-  `PASS forecast models: 12 outputs, proxy ${portfolio.meanProxyRelativeScore.toFixed(3)} vs ${portfolio.previousActualMeanProxyRelativeScore.toFixed(3)} baseline in ${Math.round(performance.now() - startedAt)} ms${checkOnly ? " (check only)" : ""}`,
+  `PASS forecast models and gates: 12 outputs, ${gates.validationResults.length} checks, proxy ${portfolio.meanProxyRelativeScore.toFixed(3)} vs ${portfolio.previousActualMeanProxyRelativeScore.toFixed(3)} baseline in ${Math.round(performance.now() - startedAt)} ms${checkOnly ? " (check only)" : ""}`,
 );

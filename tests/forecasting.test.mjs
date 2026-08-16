@@ -15,6 +15,7 @@ import {
   selectForecastMethods,
   selectedBacktestPortfolio,
 } from "../src/forecasting/model-comparison.mjs";
+import { runForecastGates } from "../src/validation/forecast-gates.mjs";
 
 const AS_OF = "2026-08-14";
 let contextPromise;
@@ -45,7 +46,7 @@ async function context() {
       backtestRecords: [...baselineRecords, ...candidateRecords],
       asOf: AS_OF,
     };
-    return { ...args, baselineRecords, candidateRecords, portfolio, bundle: buildChallengeForecasts(args) };
+    return { ...args, inventory, baselineRecords, candidateRecords, portfolio, bundle: buildChallengeForecasts(args) };
   })();
   return contextPromise;
 }
@@ -112,4 +113,14 @@ test("assumptions retain rationale and source evidence", async () => {
     assert.ok(assumption.sourceEvidenceIds.length > 0);
     assert.ok(assumption.rationale.length > 0);
   }
+});
+
+test("every forecast passes structural, bias and declared-offline freshness gates", async () => {
+  const { bundle, companies, inventory } = await context();
+  const gates = await runForecastGates({ bundle, companies, inventory, asOf: AS_OF });
+  assert.equal(gates.status, "PASS");
+  assert.equal(gates.challenges.length, 12);
+  assert.equal(gates.validationResults.length, 68);
+  assert.equal(gates.validationResults.filter((item) => item.status === "WARN").length, 4);
+  assert.ok(gates.validationResults.filter((item) => item.scopeType === "FORECAST").every((item) => item.status === "PASS"));
 });
