@@ -42,7 +42,7 @@ function normalizePath(filePath) {
 function classifyEventKind(title, relativePath) {
   const value = `${title} ${relativePath}`.toLowerCase();
   if (
-    /earnings|financial results|fiscal results|quarterly results|full.?year results|preliminary results|quarterly report|annual report|10q|10-q|10k|10-k/.test(
+    /earnings|financial results|fiscal results|quarterly results|full.?year results|half.?year(?: report| results)?|interim results|preliminary results|quarterly report|annual report|10q|10-q|10k|10-k/.test(
       value,
     )
   ) {

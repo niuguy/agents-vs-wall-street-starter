@@ -69,6 +69,6 @@ export class DocumentStore {
       startLine: bodyStartLine + passage.startLine - 1,
       endLine: bodyStartLine + passage.endLine - 1,
     }));
-    return Object.freeze({ document, body, passages: Object.freeze(passages) });
+    return Object.freeze({ document, body, bodyStartLine, passages: Object.freeze(passages) });
   }
 }

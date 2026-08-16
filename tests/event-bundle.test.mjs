@@ -35,7 +35,11 @@ test("current event bundles contain the authoritative forecast anchors", async (
   assert.ok(paths(bundles.get("HD")).some((value) => value.includes("2026-05-19__hd-us")));
   assert.ok(paths(bundles.get("ADI")).some((value) => value.includes("2026-05-20__adi-us")));
   assert.ok(paths(bundles.get("LSE:HAS")).some((value) => value.includes("2026-07-10__has-ln")));
-  assert.ok(paths(bundles.get("LSE:HAS")).some((value) => value.includes("2026-02-27__has-ln")));
+  assert.ok(
+    paths(bundles.get("LSE:HAS")).some((value) =>
+      value.includes("2026-02-27__has-ln-20260227-h1-8k"),
+    ),
+  );
   assert.ok(paths(bundles.get("DE")).some((value) => value.includes("2026-05-21__de-us")));
 });
 
