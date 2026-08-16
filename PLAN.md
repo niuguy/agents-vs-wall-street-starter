@@ -321,6 +321,50 @@ npm run backtest -- --compare-models
 feat: add bounded forecast-planning agent and recipe engine
 ```
 
+## Step 5A — Make the final run genuinely LLM-planned
+
+This checkpoint changes the authoritative ordering of the runtime. It is complete only when the configured LLM produces each `ForecastPlan` before the deterministic engine calculates the corresponding forecast. Generating a plan from an already-calculated forecast does not pass this gate.
+
+### Deliverables
+
+- Introduce typed, data-driven `CompanySpec` and `TargetSpec` inputs containing the company identity, target metric, period, unit, accounting basis, workbook mapping and allowed recipe constraints. The planning agent receives these specifications, never a precomputed point estimate.
+- Refactor orchestration to run `evidence -> LLM ForecastPlan -> plan validation -> deterministic recipe evaluation -> Forecast`. Split the current forecast builder so calculation consumes only accepted plans and cited bindings.
+- Implement a provider-neutral LLM adapter behind the existing planner function. Configure the provider, model and credentials through environment variables; never serialize credentials, authorization headers or raw secrets into logs or cached responses.
+- Give the LLM only compact target definitions, the time-safe event bundle, normalized evidence, recipe metadata and backtest recommendations. Do not send the full corpus when bounded tools can retrieve narrower context.
+- Require structured `ForecastPlan` output. The LLM may select recipes, bind cited inputs, identify missing data and conflicts, state assumptions and sensitivities, or abstain. It may not execute arbitrary code or make its own numeric answer authoritative.
+- Preserve deterministic policy authority. The recipe engine performs arithmetic, backtest policy limits unsupported complexity, and unit, basis, time, citation and financial-consistency gates decide whether a proposed plan is accepted.
+- Add `--planner=llm` and `--require-llm-plans` CLI modes. Normal LLM mode may use the declared deterministic fallback after a recorded failure. Required mode must stop before workbook publication unless all 12 current plans were accepted from the configured LLM.
+- Prefer one bounded planning request per company returning three independent plans, with per-metric validation and at most one narrow repair attempt. Use bounded concurrency, provider timeouts and an evidence/model/prompt keyed response cache to remain within the final-run window.
+- Record the actual provider model ID, prompt version, response/cache hash, latency, token usage, tool calls, validation feedback and final agent decision for every target. Retain only the minimum model response needed for reproducibility and redact sensitive fields.
+- Update the architecture and private entry so they distinguish the development harness, runtime LLM, deterministic calculator and fallback behavior accurately.
+
+### Validation gate
+
+- A call-order test proves that no recipe evaluation or point estimate exists before an accepted plan for that metric.
+- A held-out unfamiliar-company fixture supplies only a `CompanySpec`, `TargetSpec` and cited evidence. Without company-specific source code or a precomputed forecast, the LLM selects a compatible recipe, binds the expected inputs and produces the deterministically expected number.
+- Removing a required held-out-company input produces `ABSTAIN`; conflicting period, unit or accounting basis does not produce a numeric plan.
+- Invented evidence IDs, evidence published after `asOf`, unsupported recipes, altered target identity and uncited input values fail plan validation.
+- Malformed structured output receives at most one bounded repair attempt. Timeout, provider outage, rate limit and exhausted budgets produce an explicit decision and never a silent model substitution.
+- In ordinary LLM mode, a tested provider failure may use the predeclared fallback and records `DETERMINISTIC_FALLBACK`. In `--require-llm-plans` mode, the same failure exits non-zero and leaves the previous valid four-workbook submission untouched.
+- A recorded-response fixture replay is deterministic and produces equivalent accepted plans, recipe results and workbooks. Cache keys include model ID, prompt version, `asOf`, target configuration and evidence hashes.
+- A live smoke test confirms the configured model can call the bounded tools and return one schema-valid cited plan without logging a secret.
+- The full required-mode rehearsal records exactly 12 `FINISH` decisions, 12 `ACCEPTED` plans, the actual configured LLM model ID and zero fallback or abstention decisions.
+- All 12 accepted plans reproduce their final workbook values through the deterministic recipe engine, and the full four-company run finishes in under 30 minutes.
+
+```bash
+npm test -- llm-planner plan-first unseen-company required-llm
+npm run forecast -- --planner=llm --require-llm-plans --fixture --as-of=2026-08-16T17:15:00+01:00
+npm run check:forecasts
+```
+
+### Commit checkpoint
+
+```text
+feat: make forecast plans authoritative before calculation
+```
+
+If this checkpoint cannot pass before the deadline, retain the validated deterministic pipeline and describe it honestly in the architecture and entry. Do not label a fallback-generated run as LLM-planned.
+
 ## Deferred optimization — context-rot robustness
 
 After the deterministic forecasting pipeline and submission path are complete, add controlled robustness tests for any LLM-assisted interpretation. Hold the historical event and task fixed while varying context size, evidence position, ordering, and realistic financial distractors such as wrong-period actuals, GAAP versus adjusted values, superseded guidance, and segment-versus-company metrics. Compare focused, standard event-bundle, distractor-stress, and large-context conditions. Record extraction accuracy, citation accuracy, forecast error, abstentions, latency, and token cost by model version. This optimization must not delay the deterministic four-company implementation or the 45-minute run gate.
