@@ -45,7 +45,7 @@ export async function checkBaseline(repositoryRoot = root) {
   const entries = await fs.readdir(documentRoot, { recursive: true, withFileTypes: true });
   const documentFiles = entries
     .filter((entry) => entry.isFile() && entry.name.endsWith(".md"))
-    .map((entry) => path.join(entry.parentPath, entry.name))
+    .map((entry) => path.join(entry.parentPath ?? entry.path, entry.name))
     .filter((filePath) => !["INDEX.md", "README.md"].includes(path.basename(filePath)));
 
   if (documentFiles.length !== EXPECTED_BASELINE.documentCount) {

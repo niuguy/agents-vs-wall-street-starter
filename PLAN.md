@@ -110,7 +110,7 @@ Automated tests must prove:
 
 - Exactly 1,139 corpus documents are inventoried: 507 filings, 538 transcript sections, and 94 slides.
 - Company totals match `challenge/offline-data/INDEX.md`.
-- All documents have the seven expected metadata fields.
+- All documents have the eight expected metadata fields.
 - All indexed paths exist and all publication dates are parseable.
 - A cutoff query never returns a later document.
 - Known same-event variants are grouped but remain individually citable.
