@@ -92,6 +92,9 @@ function validateMetadata(metadata, filePath, expectedCompanies) {
 
 function buildDocument({ metadata, title, relativePath }) {
   const eventKind = classifyEventKind(title, relativePath);
+  const eventGroupKind = ["REPORTING_EVENT", "TRADING_UPDATE"].includes(eventKind)
+    ? "FINANCIAL_UPDATE"
+    : eventKind;
   const document = {
     id: stableDocumentId(relativePath),
     company: metadata.company,
@@ -104,7 +107,7 @@ function buildDocument({ metadata, title, relativePath }) {
     corpusFrozenAt: metadata.corpus_frozen_at,
     title,
     relativePath,
-    eventKey: `${metadata.ticker}|${metadata.published_at}|${eventKind}`,
+    eventKey: `${metadata.ticker}|${metadata.published_at}|${eventGroupKind}`,
     eventKind,
     authorityRank: authorityRank(metadata.document_type, eventKind, relativePath),
   };

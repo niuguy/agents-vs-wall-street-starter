@@ -14,10 +14,11 @@ source_url: null
 
 Body text.
 `;
-  const { metadata, body } = parseFrontmatter(source);
+  const { metadata, body, bodyStartLine } = parseFrontmatter(source);
   assert.equal(metadata.company, "Example plc");
   assert.equal(metadata.ticker, "EX");
   assert.equal(metadata.source_url, null);
+  assert.equal(bodyStartLine, 6);
   assert.equal(extractTitle(body, "fallback"), "Results title");
 });
 

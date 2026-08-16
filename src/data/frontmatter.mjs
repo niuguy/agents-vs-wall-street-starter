@@ -29,7 +29,9 @@ export function parseFrontmatter(source) {
     }
   }
 
-  return { metadata, body: normalized.slice(marker + 5) };
+  const bodyOffset = marker + 5;
+  const bodyStartLine = normalized.slice(0, bodyOffset).split("\n").length;
+  return { metadata, body: normalized.slice(bodyOffset), bodyStartLine };
 }
 
 export function extractTitle(body, fallback) {

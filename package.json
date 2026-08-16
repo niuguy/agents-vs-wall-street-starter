@@ -9,6 +9,7 @@
   "scripts": {
     "check:baseline": "node scripts/check-baseline.mjs",
     "check:inventory": "node scripts/build-inventory.mjs --check",
+    "benchmark:retrieval": "node scripts/benchmark-retrieval.mjs",
     "setup:entry": "node scripts/setup-entry.mjs",
     "check:entry": "node scripts/check-entry.mjs",
     "check:forecasts": "node scripts/check-forecasts.mjs submission",
