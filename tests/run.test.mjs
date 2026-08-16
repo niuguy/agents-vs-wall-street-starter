@@ -41,6 +41,13 @@ test("two fixture runs are equivalent and a single-company failure preserves the
     assert.deepEqual(stableManifest(second.manifest), stableManifest(first.manifest));
     assert.deepEqual(await hashFiles(outputDirectory), firstHashes);
     assert.equal(first.forecastBundle.forecasts.length, 12);
+    assert.equal(first.planning.plans.length, 12);
+    assert.equal(first.planning.decisions.length, 12);
+    assert.equal(first.manifest.forecastPlans.length, 12);
+    assert.equal(first.manifest.agentDecisions.length, 12);
+    assert.equal(first.manifest.forecastVersion.forecasts.length, 12);
+    assert.equal(first.manifest.eventRevisions.length, 0);
+    assert.ok(first.manifest.calculations.every((item) => item.recipeId));
     assert.ok(first.manifest.runtimeMs < 30 * 60 * 1_000);
 
     await assert.rejects(

@@ -274,7 +274,8 @@ export async function buildForecastPlans({ bundle, evidenceResults, asOf, ...age
   return Object.freeze({
     plans: Object.freeze(outputs.flatMap((output) => output.plans)),
     decisions: Object.freeze(outputs.flatMap((output) => output.decisions)),
-    toolCalls: Object.freeze(outputs.flatMap((output) => output.toolCalls)),
+    toolCalls: Object.freeze(outputs.flatMap((output) =>
+      output.toolCalls.map((call) => Object.freeze({ ...call, ticker: output.ticker })))),
     dependencyEdges: Object.freeze(outputs.flatMap((output) => output.dependencyEdges)),
   });
 }

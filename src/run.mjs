@@ -4,6 +4,8 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
+import { buildForecastPlans } from "./agents/company-analysis-agent.mjs";
+import { writeAgentArtifacts } from "./agents/agent-report.mjs";
 import { runBaselineBacktests, summarizeBacktests } from "./backtesting/baselines.mjs";
 import { buildHistoricalDataset } from "./backtesting/historical-labels.mjs";
 import { writeBacktestArtifacts } from "./backtesting/report.mjs";
@@ -15,6 +17,7 @@ import { assertEvidenceBundle, extractEvidenceBundle } from "./evidence/extract-
 import { writeEvidenceArtifacts } from "./evidence/research-report.mjs";
 import { buildChallengeForecasts } from "./forecasting/forecast-models.mjs";
 import { writeForecastArtifacts } from "./forecasting/forecast-report.mjs";
+import { createForecastVersion } from "./forecasting/forecast-versions.mjs";
 import {
   runCandidateModelBacktests,
   selectForecastMethods,
@@ -171,6 +174,18 @@ export async function runForecastPipeline({
     backtestRecords: [...baselineRecords, ...candidateRecords],
     asOf: normalizedAsOf,
   });
+  const planning = await buildForecastPlans({
+    bundle: forecastBundle,
+    evidenceResults,
+    asOf: normalizedAsOf,
+  });
+  const forecastVersion = createForecastVersion({
+    asOf: normalizedAsOf,
+    forecasts: forecastBundle.forecasts,
+    plans: planning.plans,
+    agentDecisions: planning.decisions,
+    modelVersion: forecastBundle.modelVersion,
+  });
   const gates = assertForecastGates(await runForecastGates({
     bundle: forecastBundle,
     companies,
@@ -191,6 +206,10 @@ export async function runForecastPipeline({
       writeForecastArtifacts(
         { bundle: forecastBundle, selections, portfolio },
         path.join(researchDirectory, "forecasts"),
+      ),
+      writeAgentArtifacts(
+        { planning, forecastVersion },
+        path.join(researchDirectory, "forecast-plans"),
       ),
       writeValidationArtifacts(gates, path.join(researchDirectory, "forecasts")),
     ]);
@@ -213,6 +232,10 @@ export async function runForecastPipeline({
       evidenceCandidateCount: evidence.candidates.length,
       selectedEvidenceIds: evidence.selected.map((item) => item.id),
       forecasts: forecastBundle.forecasts.filter((forecast) => forecast.ticker === company.ticker),
+      forecastPlans: planning.plans.filter((plan) => plan.ticker === company.ticker),
+      agentDecisions: planning.decisions.filter((decision) =>
+        planning.plans.some((plan) => plan.ticker === company.ticker && plan.id === decision.planId)),
+      agentToolCalls: planning.toolCalls.filter((call) => call.ticker === company.ticker),
     });
   });
   const configHash = inputHashes["challenge/companies.json"];
@@ -232,6 +255,24 @@ export async function runForecastPipeline({
     validationMode: gates.mode,
     validationResults: gates.validationResults,
     assumptions: forecastBundle.assumptions,
+    forecastVersion,
+    forecastPlans: planning.plans,
+    agentDecisions: planning.decisions,
+    agentToolCalls: planning.toolCalls,
+    dependencyEdges: planning.dependencyEdges,
+    eventRevisions: [],
+    modelIdentifiers: Object.freeze([
+      Object.freeze({ role: "planner", modelId: "deterministic-fallback", promptVersion: "company-analysis-v1" }),
+      Object.freeze({ role: "calculator", modelId: forecastBundle.modelVersion, formulaVersion: "forecast-recipes-v1" }),
+    ]),
+    calculations: forecastBundle.forecasts.map((forecast) => Object.freeze({
+      forecastId: forecast.id,
+      metricId: forecast.metricId,
+      recipeId: forecast.recipeId,
+      recipeInputs: forecast.recipeInputs,
+      pointEstimate: forecast.pointEstimate,
+      trace: forecast.calculationTrace,
+    })),
   });
   let logPath = null;
   if (writeArtifacts) {
@@ -243,6 +284,8 @@ export async function runForecastPipeline({
     manifest: Object.freeze(manifest),
     forecastBundle,
     evidenceResults,
+    planning,
+    forecastVersion,
     gates,
     files,
     logPath,
