@@ -57,6 +57,23 @@ Start from the supplied files in `challenge/templates/`. Do not rename the `Summ
 
 Run `npm install` and `npm run setup:entry` once. Complete the private `entry.json` and `architecture/index.html`, then use `npm run check:submission` before uploading. It checks the entry record, architecture file and four workbooks. It does not judge whether the forecasts are good.
 
+## Implemented forecast pipeline
+
+The repository now contains a plan-first pipeline: typed inventory and event retrieval, structured cited evidence, leakage-safe walk-forward backtests, a bounded reusable LLM company-analysis agent, deterministic financial recipes, freshness/bias/consistency gates, immutable forecast versions and event revisions, and atomic template-preserving workbook publication.
+
+```bash
+npm ci
+npm test
+npm run forecast:llm -- --as-of=2026-08-16T17:15:00+01:00
+npm run check:llm-run
+npm run replay:event -- --fixture guidance-update
+npm run check:forecasts
+```
+
+Required LLM mode reads `OPENAI_API_KEY` and uses the OpenAI Responses API. It defaults to `gpt-5.6-luna` with low reasoning; `OPENAI_MODEL`, `OPENAI_REASONING_EFFORT`, `OPENAI_BASE_URL` and `OPENAI_MAX_OUTPUT_TOKENS` are optional overrides. The legacy provider-compatible `LLM_API_URL`, `LLM_API_KEY` and `LLM_MODEL` configuration remains supported. An offline recorded-response mode exercises the strict boundary without qualifying as a live LLM run. Every run records plans, decisions, model metadata, source/output hashes, calculations, validation results and runtime in a timestamped ignored log. Read [RUNBOOK.md](RUNBOOK.md) for configuration, private entry setup, recovery and upload instructions, and open [architecture/index.html](architecture/index.html) for the implemented design.
+
+To test the plan-first path on an isolated unseen company without altering the four challenge companies, run `npm run fixture:synthetic-company`. Add `:live` to use the real OpenAI API: `npm run fixture:synthetic-company:live`.
+
 ## Optional document-search helper
 
 [`starter/search.py`](starter/search.py) is a small, dependency-free example of searching the supplied Markdown corpus and producing a cited research note. It does not make forecasts or edit a workbook.
@@ -72,7 +89,8 @@ Use `HD`, `ADI`, `HAS` or `DE` for the four challenge companies. The output cont
 
 ```text
 challenge/                 Companies, metrics, workbooks and historical documents
-architecture/index.html    Template for the required architecture explanation
+architecture/index.html    Self-contained implemented architecture explanation
+RUNBOOK.md                  Installation, final-run, replay, recovery and upload procedure
 entry.template.json        Template for private team and agent details
 submission/                Put the four completed workbooks here
 logs/                      Save the final clear-run log here

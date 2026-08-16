@@ -1,0 +1,25 @@
+{
+  "id": "fixture-event-adi-revenue-rumor",
+  "ticker": "ADI",
+  "publishedAt": "2026-08-17T09:00:00.000Z",
+  "observedAt": "2026-08-17T09:01:00.000Z",
+  "eventType": "MARKET_RUMOR",
+  "authority": 20,
+  "period": "FY2026Q3",
+  "claims": [
+    {
+      "metricId": "ADI.revenue",
+      "period": "FY2026Q3",
+      "unit": "USDm",
+      "accountingBasis": "REPORTED",
+      "action": "SUPPLEMENT",
+      "recipeId": "guidance-point",
+      "recipeInputs": {
+        "guidancePoint": 4300,
+        "outputDigits": 0
+      }
+    }
+  ],
+  "sourceEvidenceIds": ["fixture-evidence-adi-revenue-rumor"],
+  "sourceLocator": "backtests/fixtures/events/ambiguous-rumor.json#claims[0]"
+}

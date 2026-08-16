@@ -3,12 +3,37 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=20.11"
+  },
   "scripts": {
+    "check:baseline": "node scripts/check-baseline.mjs",
+    "check:inventory": "node scripts/build-inventory.mjs --check",
+    "benchmark:retrieval": "node scripts/benchmark-retrieval.mjs",
+    "extract:evidence": "node scripts/extract-evidence.mjs",
+    "check:evidence": "node scripts/extract-evidence.mjs --check",
+    "backtest": "node scripts/run-backtest.mjs",
+    "check:backtest": "node scripts/run-backtest.mjs --baseline --check",
+    "forecast:models": "node scripts/run-forecast-models.mjs",
+    "check:models": "node scripts/run-forecast-models.mjs --check",
+    "check:gates": "node scripts/run-forecast-models.mjs --check",
+    "generate:workbooks": "npm run forecast:models && node scripts/generate-workbooks.mjs",
+    "forecast": "node src/run.mjs",
+    "forecast:llm": "node src/run.mjs --planner=llm --require-llm-plans",
+    "fixture:synthetic-company": "node scripts/run-synthetic-company-fixture.mjs",
+    "fixture:synthetic-company:live": "node scripts/run-synthetic-company-fixture.mjs --live",
+    "check:llm-run": "node scripts/check-llm-run.mjs",
+    "synthetic:generate": "node scripts/generate-synthetic.mjs",
+    "evaluate:augmentation": "node scripts/evaluate-augmentation.mjs",
+    "replay:event": "node scripts/replay-event.mjs",
     "setup:entry": "node scripts/setup-entry.mjs",
     "check:entry": "node scripts/check-entry.mjs",
     "check:forecasts": "node scripts/check-forecasts.mjs submission",
     "check:submission": "npm run check:entry && npm run check:forecasts",
-    "test:starter": "python3 -m unittest discover -s starter -p 'test_*.py'"
+    "test:starter": "python3 -m unittest discover -s starter -p 'test_*.py'",
+    "test:node": "node --test tests/*.test.mjs",
+    "test": "npm run test:starter && npm run test:node",
+    "lint": "node scripts/check-syntax.mjs"
   },
   "dependencies": {
     "xlsx": "^0.18.5"

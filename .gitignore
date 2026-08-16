@@ -2,9 +2,12 @@ node_modules/
 __pycache__/
 *.py[cod]
 research/
+backtests/generated/
 .DS_Store
 .env
 .env.*
 !.env.example
 entry.json
 submission/*.xlsx
+logs/
+synthetic/generated/
