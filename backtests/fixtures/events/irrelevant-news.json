@@ -1,0 +1,19 @@
+{
+  "id": "fixture-event-adi-office-opening",
+  "ticker": "ADI",
+  "publishedAt": "2026-08-17T08:00:00.000Z",
+  "observedAt": "2026-08-17T08:01:00.000Z",
+  "eventType": "CORPORATE_NEWS",
+  "authority": 90,
+  "period": null,
+  "claims": [
+    {
+      "metricId": "ADI.office_count",
+      "period": "FY2026",
+      "unit": "count",
+      "accountingBasis": "UNSPECIFIED"
+    }
+  ],
+  "sourceEvidenceIds": ["fixture-evidence-adi-office-opening"],
+  "sourceLocator": "backtests/fixtures/events/irrelevant-news.json#claims[0]"
+}

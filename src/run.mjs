@@ -242,6 +242,7 @@ export async function runForecastPipeline({
   return Object.freeze({
     manifest: Object.freeze(manifest),
     forecastBundle,
+    evidenceResults,
     gates,
     files,
     logPath,

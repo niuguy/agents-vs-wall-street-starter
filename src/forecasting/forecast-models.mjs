@@ -310,6 +310,7 @@ function forecastMetric({ company, result, metric, dataset, selection, backtestR
     asOf: timestamp(asOf),
     pointEstimate: point,
     unit: metric.unit,
+    accountingBasis: metric.accountingBasis,
     methodId,
     evidenceIds: uniqueEvidenceIds,
     assumptionIds: Object.freeze([assumption.id]),

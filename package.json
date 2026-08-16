@@ -21,6 +21,7 @@
     "forecast": "node src/run.mjs",
     "synthetic:generate": "node scripts/generate-synthetic.mjs",
     "evaluate:augmentation": "node scripts/evaluate-augmentation.mjs",
+    "replay:event": "node scripts/replay-event.mjs",
     "setup:entry": "node scripts/setup-entry.mjs",
     "check:entry": "node scripts/check-entry.mjs",
     "check:forecasts": "node scripts/check-forecasts.mjs submission",
