@@ -97,6 +97,19 @@ export const COMPANY_PLAN_TOOL_DEFINITIONS = Object.freeze([
   {
     type: "function",
     function: {
+      name: "validateForecastPlan",
+      description: "Validate a draft plan against the generic plan schema, known recipe IDs and evidence IDs.",
+      parameters: {
+        type: "object",
+        properties: { plan: { type: "object" } },
+        required: ["plan"],
+        additionalProperties: false,
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
       name: "getForecastDependencies",
       description: "Inspect declared forecast dependencies.",
       parameters: { type: "object", properties: {}, additionalProperties: false },

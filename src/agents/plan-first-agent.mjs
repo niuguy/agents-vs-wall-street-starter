@@ -263,8 +263,7 @@ export async function buildLlmPlanFirstForecasts({
   if (typeof planner !== "function") throw new TypeError("LLM planning mode requires a planner function");
   if (!plannerModelId) throw new TypeError("LLM planning mode requires plannerModelId");
   const appliedLimits = Object.freeze({ ...PLAN_FIRST_LIMITS, ...limits });
-  const outputs = [];
-  for (const companySpec of targetBundle.companySpecs) {
+  const outputs = await Promise.all(targetBundle.companySpecs.map(async (companySpec) => {
     const contexts = targetBundle.targets.filter((item) => item.targetSpec.ticker === companySpec.ticker);
     const allEvidence = [...new Map(contexts.flatMap((item) => item.evidence).map((item) => [item.id, item])).values()];
     const tools = createAgentTools({ evidence: allEvidence, asOf: targetBundle.asOf, maxToolCalls: appliedLimits.maxToolCalls });
@@ -361,7 +360,7 @@ export async function buildLlmPlanFirstForecasts({
         asOf: targetBundle.asOf,
       }));
     }
-    outputs.push({
+    return {
       plans,
       decisions,
       toolCalls: tools.trace.map((call) => Object.freeze({ ...call, ticker: companySpec.ticker })),
@@ -375,8 +374,8 @@ export async function buildLlmPlanFirstForecasts({
         usage: plannerResult?.usage ?? null,
         iterations: Math.min(iteration, appliedLimits.maxIterations),
       }),
-    });
-  }
+    };
+  }));
   const planning = aggregatePlanning(outputs, { plannerMode: "llm", plannerModelId });
   if (requireLlmPlans) {
     const failures = planning.decisions.filter((decision) => decision.action !== "FINISH");
