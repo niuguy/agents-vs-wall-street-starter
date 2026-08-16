@@ -2,7 +2,7 @@
 
 ## Goal and definition of done
 
-Build one reproducible command that, from the declared Git commit, researches all four companies, produces a timestamped and cited decision trail, calculates 12 forecasts, validates them, and writes these files:
+Build one reproducible command that, from the declared Git commit, researches all four companies, uses a bounded reusable company-analysis agent to produce a timestamped and cited forecast plan, calculates 12 forecasts, validates them, and writes these files:
 
 ```text
 submission/HD-FY2026Q2.xlsx
@@ -11,7 +11,7 @@ submission/HAS-FY2026.xlsx
 submission/DE-FY2026Q3.xlsx
 ```
 
-The system is done only when a clean rehearsal finishes within the 45-minute final-run window, `npm run check:submission` passes, and the architecture page accurately describes the run.
+The system is done only when a clean rehearsal finishes within the 45-minute final-run window, `npm run check:submission` passes, and the architecture page accurately describes the run. The accompanying demonstration must also replay at least one post-forecast event and show an auditable, financially consistent forecast revision or a justified no-change decision.
 
 ## Working rules
 
@@ -24,6 +24,9 @@ The system is done only when a clean rehearsal finishes within the 45-minute fin
 - Keep reported values, management guidance, external indicators, assumptions, and calculated forecasts separate.
 - Final point forecasts must be produced by visible calculations or backtest-selected rules. Model prose alone is not a calculation.
 - Prefer deterministic local processing for retrieval, normalization, calculations, validation, and workbook writing. Use model calls for interpretation and structured extraction where they add measurable value.
+- Treat the LLM as a bounded analyst and planner, not as the calculator or source of record. Require schema-valid outputs, evidence IDs for every factual claim, tool and iteration limits, and an explicit finish, abstain, or deterministic-fallback outcome.
+- Split real data by company and event before creating synthetic examples. Synthetic text may improve extraction and robustness, but LLM-invented financial outcomes must never be treated as historical labels or independent evidence.
+- Preserve immutable forecast versions. A new event may create a new version, but it must never silently mutate the evidence, assumptions, calculations, or outputs of an earlier `asOf` run.
 
 ## Target architecture
 
@@ -31,33 +34,56 @@ The system is done only when a clean rehearsal finishes within the 45-minute fin
 challenge/companies.json
           |
           v
-document inventory -> event bundles -> normalized evidence
-                                         |
-historical labels -> leakage-safe backtests -> selected forecast methods
-                                         |
-latest evidence + assumptions -> forecast calculations
-                                         |
-                                 challenge/consistency checks
-                                         |
-                                 staged workbook generation
-                                         |
-                              submission checks + timestamped log
+document inventory -> event bundles -> normalized, cited evidence
+                                             |
+                                             v
+                               bounded company-analysis agent
+                         observe -> plan -> tool -> validate -> finish/abstain
+                                             |
+                                             v
+                                    typed ForecastPlan
+                                             |
+historical labels -> leakage-safe backtests -> deterministic recipe engine
+                                             |
+                                             v
+                      challenge/consistency checks -> ForecastVersion
+                                             |
+                    new Event -> impact/supersession -> ForecastRevision
+                                             |
+                            staged workbooks + timestamped log
 ```
+
+### Agent contract and deterministic boundary
+
+Implement one generic company-analysis agent and instantiate it with company configuration, target metric definitions, an `asOf` cutoff, and a retrieved evidence bundle. Do not create four unrelated prompt-only agents. Company-specific logic belongs in configuration or reusable forecast recipes unless a measured exception is documented.
+
+The agent may call only bounded, typed tools such as `searchEvidence`, `getEventBundle`, `listForecastRecipes`, `evaluateRecipe`, `validateForecastPlan`, and `getForecastDependencies`. Its loop is:
+
+1. Inspect the target metrics and available evidence.
+2. Map company language onto a shared financial-driver ontology such as revenue, volume, price, mix, FX, acquisitions, margin, interest, tax, and diluted shares.
+3. Select or configure a forecast recipe, identifying missing or conflicting inputs.
+4. Request narrowly scoped additional evidence or deterministic recipe evaluation when needed.
+5. Inspect validation results and revise the plan, finish, or abstain.
+
+Set explicit maximum iterations, tool calls, wall time, and model tokens. The agent must emit a schema-valid `ForecastPlan` containing target metric, selected recipe, evidence IDs, input bindings, assumptions, requested calculations, sensitivities, missing inputs, conflicts, confidence, and decision trace. It must not supply an uncited input, execute arbitrary code, bypass an `asOf` cutoff, or make the final workbook value authoritative. The deterministic recipe engine performs all arithmetic; backtests and validation gates decide whether the proposed plan is accepted. A model timeout, malformed plan, exhausted budget, or unavailable model must produce an explicit abstention or use a predeclared deterministic company configuration.
 
 Suggested repository layout:
 
 ```text
 src/
+  agents/             bounded analyst loop, tools, prompts and decision schemas
   config/             challenge and run configuration
   data/               inventory, event grouping and retrieval
   evidence/           extraction, normalization and schemas
-  forecasting/        company-specific models and shared baselines
+  events/             event ingestion, relevance, supersession and revisions
+  forecasting/        generic recipe engine, company configuration and baselines
   validation/         freshness, leakage, units and consistency checks
   workbooks/          template-preserving workbook writer
   run.mjs             final orchestration entry point
 backtests/
   labels/             audited historical actuals with citations
   fixtures/           small deterministic test fixtures
+synthetic/             generated training/robustness fixtures with provenance; Git-ignored
 tests/
 architecture/
 logs/                 generated clear-run logs
@@ -97,7 +123,8 @@ chore: establish reproducible project baseline
 
 ### Deliverables
 
-- Define schemas for `Document`, `Evidence`, `Assumption`, `Forecast`, `ValidationResult`, and `RunManifest`.
+- Define schemas for `Document`, `Evidence`, `Assumption`, `Event`, `ForecastPlan`, `AgentDecision`, `Forecast`, `ForecastVersion`, `ForecastRevision`, `ValidationResult`, and `RunManifest`.
+- Give every evidence item, assumption, event, plan, calculation, and forecast version a stable ID. Record dependency edges and explicit `supersedes` relationships so a later event can invalidate only affected inputs.
 - Parse the frontmatter for every corpus document.
 - Build a reusable inventory keyed by company, publication date, type, reporting period, event, and source authority.
 - Group near-duplicate documents from the same earnings event without discarding their provenance.
@@ -114,6 +141,7 @@ Automated tests must prove:
 - All indexed paths exist and all publication dates are parseable.
 - A cutoff query never returns a later document.
 - Known same-event variants are grouped but remain individually citable.
+- Invalid agent plans, dangling evidence IDs, circular forecast dependencies, and revisions without a parent version fail schema validation.
 
 ```bash
 npm test -- document-inventory
@@ -163,12 +191,14 @@ feat: retrieve authoritative company event bundles
 ### Deliverables
 
 - Extract structured facts for the exact 12 challenge metrics and their main drivers.
+- Define a shared metric and driver ontology so unfamiliar company terminology can map to reusable concepts without discarding the original wording.
 - Normalize `USDm`, `GBPm`, dollars per share, pence per share, and percentage points.
 - Classify each value as reported actual, management guidance, historical comparison, external indicator, or assumption.
 - Preserve GAAP versus adjusted and quarterly versus annual distinctions.
 - Store evidence in machine-readable JSON alongside a human-readable cited research report.
 - Add conflict handling: retain conflicting candidates, prefer the authoritative source, and log the resolution.
 - Require evidence for every forecast input; unsupported values fail closed.
+- When an LLM is used, constrain it to the extraction schema and supplied source text. Persist the model identifier, prompt/template version, evidence span, output, retries, and validation outcome; never accept a citation that the deterministic source checker cannot resolve.
 
 ### Validation gate
 
@@ -178,6 +208,7 @@ feat: retrieve authoritative company event bundles
 - GAAP Deere EPS cannot satisfy an adjusted-EPS request, and adjusted HD/ADI metrics cannot be filled by GAAP values.
 - Conflicting or ambiguous candidates produce a visible validation result rather than silent selection.
 - Every extracted value links to an existing source and publication date.
+- Paraphrased, table-form, GAAP-versus-adjusted, wrong-period, segment-versus-company, and superseded-guidance fixtures map to the correct ontology entries or produce an explicit ambiguity.
 
 ```bash
 npm test -- evidence units accounting-basis
@@ -219,49 +250,91 @@ npm run backtest -- --baseline
 feat: add audited labels and leakage-safe backtesting
 ```
 
-## Step 5 — Implement and select metric-specific forecasting models
+## Step 4A — Add controlled synthetic extraction and robustness data
+
+This step starts only after the real-data baseline and holdout split are frozen. Its purpose is to improve semantic extraction, method selection, and abstention behavior, not to manufacture forecasting alpha.
 
 ### Deliverables
 
-Implement transparent models, starting from the simplest defensible calculation:
+- Split real examples by company and earnings event before generation; no source event may contribute variants to more than one split.
+- Generate labeled paraphrases, disclosure-format variations, and adversarial distractors from structured training facts. Include wrong-period actuals, quarterly versus annual values, GAAP versus adjusted values, company versus segment figures, superseded guidance, percentage-point traps, missing inputs, and conflicting sources.
+- Generate constrained counterfactual driver scenarios only from training data. Obtain numeric labels from audited seed facts or deterministic financial identities; never ask the LLM to invent the authoritative revenue, profit, margin, or EPS label.
+- Attach `syntheticId`, parent real-example IDs, split, generator model, prompt version, random seed where supported, generation timestamp, and expected behavior to every example.
+- Cap and weight synthetic variants so repeated versions of one real event cannot dominate training or evaluation.
+- Add an ablation report comparing real-only with real-plus-synthetic behavior on untouched real companies and later real events. Retain a synthetic category only if it improves extraction, citation, method-selection, or abstention metrics without materially worsening real forecast error.
+
+### Validation gate
+
+- No validation or test document, label, event, or derived text is used to generate training data.
+- Every synthetic numeric answer is traceable to a real seed value or deterministic calculation.
+- Near-duplicate detection finds no synthetic/evaluation overlap.
+- Synthetic examples are clearly marked and never counted as independent historical observations in forecast backtests.
+- The ablation report includes extraction accuracy, citation accuracy, accounting-period/basis accuracy, unnecessary-update rate, abstention quality, forecast error, latency, and token cost.
+
+```bash
+npm test -- synthetic-data leakage deduplication
+npm run synthetic:generate -- --fixture
+npm run evaluate:augmentation
+```
+
+### Commit checkpoint
+
+```text
+feat: add provenance-safe synthetic robustness fixtures
+```
+
+## Step 5 — Implement the generic forecast-planning agent and forecasting models
+
+### Deliverables
+
+- Implement a typed library of transparent forecast recipes, starting from previous-year actual, seasonal trend, guidance midpoint, revenue/margin bridge, EPS bridge, H1-plus-H2 bridge, and segment-to-enterprise reconciliation. Recipes declare required inputs, optional inputs, formula version, output units, financial identities, and sensitivity directions.
+- Implement the bounded company-analysis loop defined above. The agent maps cited evidence to recipe inputs and proposes a `ForecastPlan`; the deterministic engine calculates candidate results and returns validation feedback to the agent.
+- Keep the following company configurations as initial applications of the shared ontology and recipes, not as four isolated implementations:
 
 - **ADI:** management ranges for revenue and adjusted EPS; Q2 adjusted gross margin bridged by management's stated one-time benefit, mix, and utilization.
 - **Hays:** H1 actuals plus H2/Q3/Q4 fee trends; operating-profit consensus and cost-saving bridge; EPS derived through pre-exceptional PBT, finance costs, tax, and weighted-average shares. Treat disposals and continuing operations explicitly.
 - **HD:** prior Q2 seasonality plus current Q1/FY guidance; separate core comparable sales from GMS/SRS and other acquisition contributions; bridge adjusted EPS through sales, margin, interest, tax, and shares.
 - **Deere:** prior Q3 and current Q2/YTD results; segment sales, price, currency, volume and production-cost bridge; exclude non-recurring Q2 tariff refunds unless evidence supports recurrence; reconcile enterprise earnings with annual net-income guidance.
 
-Each model must emit a point estimate, reasonable interval, formula or calculation trace, assumptions, sensitivity drivers, and cited evidence. More complex adjustments are adopted only when backtests improve on the simpler model.
+Each accepted plan must emit a point estimate, reasonable interval, formula or calculation trace, assumptions, sensitivity drivers, cited evidence, agent decision trace, and deterministic validation results. More complex adjustments are adopted only when backtests improve on the simpler model. The generic deterministic baselines remain runnable without an LLM.
 
 ### Validation gate
 
 - Each metric has at least one deterministic baseline and one fully traceable selected method.
+- A held-out unfamiliar-company fixture maps new terminology to the shared ontology, selects a compatible recipe, and binds only cited evidence without adding company-specific code.
+- Tool-call, iteration, token, and wall-time limits are enforced; malformed model output is retried only within policy and then abstains or uses the declared deterministic fallback.
 - The selected method beats the previous-year baseline on aggregate backtest score; otherwise the simpler baseline remains selected.
 - No forecast is outside management's range without a cited and quantified reason.
 - Sensitivity tests move forecasts in financially correct directions.
 - Repeated calculation runs with identical evidence produce identical numeric results.
+- Replayed cached model decisions produce the same accepted plan and numbers; uncached stochastic model output may differ, but all accepted outputs satisfy the same schema and validation gates.
 - All 12 challenge outputs are finite and use the exact configured units.
 
 ```bash
-npm test -- forecasting sensitivities
+npm test -- agent-tools agent-plans forecasting sensitivities
 npm run backtest -- --compare-models
 ```
 
 ### Commit checkpoint
 
 ```text
-feat: add backtested company forecasting models
+feat: add bounded forecast-planning agent and recipe engine
 ```
 
 ## Deferred optimization — context-rot robustness
 
 After the deterministic forecasting pipeline and submission path are complete, add controlled robustness tests for any LLM-assisted interpretation. Hold the historical event and task fixed while varying context size, evidence position, ordering, and realistic financial distractors such as wrong-period actuals, GAAP versus adjusted values, superseded guidance, and segment-versus-company metrics. Compare focused, standard event-bundle, distractor-stress, and large-context conditions. Record extraction accuracy, citation accuracy, forecast error, abstentions, latency, and token cost by model version. This optimization must not delay the deterministic four-company implementation or the 45-minute run gate.
 
-## Step 6 — Add bias, freshness, and financial-consistency gates
+## Step 6 — Add event-driven revisions, bias, freshness, and financial-consistency gates
 
 ### Deliverables
 
 - Run a final source-freshness check immediately before calculations.
 - Detect whether a newer company result, guidance update, or material filing supersedes the offline bundle.
+- Ingest every newly observed item as a typed `Event` with source authority, publication time, affected company and period, extracted claims, and provenance before it can influence a forecast.
+- Have the agent classify event relevance and type, map claims to forecast dependencies, distinguish supplementation from supersession, and propose which inputs and metrics require reevaluation. Deterministic policy enforces authority, time, dependency, and calculation rules.
+- Create an immutable `ForecastRevision` containing parent and child forecast-version IDs, trigger event, affected and unchanged inputs, superseded evidence, before/after values, calculation deltas, citations, confidence, and a change or no-change explanation.
+- Recalculate only the affected dependency subgraph, then rerun company-level consistency checks. Do not change a forecast for irrelevant, insufficiently authoritative, after-cutoff, or unsupported events.
 - Make live-source failure explicit and retain the frozen corpus as a declared fallback.
 - Add a challenge pass that records bullish evidence, bearish evidence, management-guidance bias, and the largest uncertainty for every metric.
 - Validate implied margins, EPS/profit/share relationships, YTD plus remaining-quarter reconciliation, segment-to-enterprise relationships, and acquisition versus organic growth.
@@ -275,15 +348,20 @@ After the deterministic forecasting pipeline and submission path are complete, a
 - Every forecast has at least one counterargument and one named sensitivity.
 - A simulated live-data outage produces a successful declared-offline fallback, not an apparently fresh run.
 - A simulated material update invalidates and reruns the affected company.
+- An authoritative guidance-update fixture supersedes the older range, changes only dependent metrics, and produces financially correct before/after deltas.
+- A temporary cost or margin event propagates through profit and EPS without changing unrelated inputs.
+- An irrelevant news fixture produces a cited no-change decision; an ambiguous rumor produces an abstention or request for authoritative evidence rather than a numeric revision.
+- Replaying the same initial forecast and event produces an equivalent revision, while an event published after `asOf` has no effect.
 
 ```bash
-npm test -- freshness consistency bias-gates
+npm test -- events forecast-revisions freshness consistency bias-gates
+npm run replay:event -- --fixture guidance-update
 ```
 
 ### Commit checkpoint
 
 ```text
-feat: enforce freshness and financial consistency gates
+feat: add auditable event-driven forecast revisions
 ```
 
 ## Step 7 — Generate and verify workbooks
@@ -323,7 +401,8 @@ Do not commit the generated forecast workbooks.
 - Implement `npm run forecast` as the only required final command.
 - Process all four companies, sequentially or with bounded parallelism.
 - Add timeouts, retries, structured errors, and cached model responses where permitted.
-- Write a timestamped log containing commit hash, `asOf` time, configuration, model identifiers, source manifest and hashes, evidence decisions, calculations, validation results, runtime, and final file hashes.
+- Keep `npm run replay:event` as a demonstration and test command; `npm run forecast` remains the only command required for the competition submission.
+- Write a timestamped log containing commit hash, `asOf` time, configuration, model identifiers, prompt versions, source manifest and hashes, agent tool calls and decisions, evidence decisions, forecast plans, calculations, event revisions, validation results, runtime, and final file hashes.
 - Ensure secrets and personal information are redacted.
 - Exit non-zero and leave the previous valid submission untouched when any company fails.
 
@@ -332,12 +411,14 @@ Do not commit the generated forecast workbooks.
 - A deterministic fixture run succeeds without network access.
 - Simulated model timeout, malformed response, missing source, and single-company failure behave as documented.
 - Two fixture runs produce identical workbook values and equivalent manifests.
+- A recorded two-stage replay produces `F0` from the original `asOf`, ingests a later fixture event, and produces `F1` with a machine-readable and human-readable change report.
 - A full rehearsal produces all four files and finishes in less than 30 minutes, leaving at least 15 minutes of deadline margin.
 - `npm run check:forecasts` passes immediately after the rehearsal.
 
 ```bash
 npm test
 npm run forecast -- --fixture --as-of 2026-08-16T17:15:00+01:00
+npm run replay:event -- --fixture guidance-update
 npm run check:forecasts
 ```
 
@@ -352,6 +433,7 @@ feat: orchestrate reproducible four-company forecast runs
 ### Deliverables
 
 - Replace the placeholder architecture HTML with an accurate self-contained explanation of the implemented system, diagram, tests, trade-offs, rejected approaches, and known weaknesses.
+- Show the agent loop, permitted tools, deterministic boundary, fallback behavior, synthetic-data provenance, and event-to-forecast dependency graph. Include one compact `F0` to event to `F1` example with citations and calculation deltas.
 - Keep the HTML under 2 MB with no external runtime assets or network requests.
 - Run `npm run setup:entry` and complete private `entry.json` with the real repository, models, human input, final command, and team details.
 - Document installation, configuration, final-run, recovery, and manual-upload instructions.
@@ -361,6 +443,7 @@ feat: orchestrate reproducible four-company forecast runs
 
 - A technically minded reviewer can follow the architecture page and reproduce the command.
 - The diagram and stated components match the actual code and logs.
+- A reviewer can distinguish LLM interpretation and planning from deterministic arithmetic, validation, versioning, and workbook publication.
 - `entry.json` contains no secrets, is ignored by Git, and passes `npm run check:entry`.
 - The architecture file is complete, self-contained, and under 2 MB.
 - From a clean checkout supplied with the private `entry.json`: `npm ci`, tests, fixture run, and `npm run check:submission` all pass.
@@ -423,11 +506,14 @@ The final run does not require another code commit. Do not commit real forecasts
 
 ## Minimum viable path if time becomes constrained
 
-Do not skip temporal safety, evidence citations, units, workbook preservation, or the clear-run log. Reduce scope in this order:
+Do not skip temporal safety, evidence citations, units, deterministic calculations, workbook preservation, or the clear-run log. Reduce scope in this order:
 
-1. Use deterministic term/event retrieval instead of a more sophisticated index.
-2. Use the best backtested simple baseline instead of an unproven complex model.
-3. Run companies sequentially instead of implementing concurrency.
-4. Keep the architecture page visually simple while remaining accurate and self-contained.
+1. Skip synthetic fine-tuning and keep only a small committed set of provenance-safe adversarial fixtures.
+2. Use deterministic term/event retrieval instead of a more sophisticated index.
+3. Restrict the agent to selecting and binding inputs for the existing recipe library; use the predeclared deterministic plan if the model fails.
+4. Use the best backtested simple baseline instead of an unproven complex model.
+5. Demonstrate one authoritative guidance-update replay plus one irrelevant-event no-change case instead of a broad live event feed.
+6. Run companies sequentially instead of implementing concurrency.
+7. Keep the architecture page visually simple while remaining accurate and self-contained.
 
-The minimum acceptable system still needs one final command, all 12 numeric forecasts, traceable calculations, all four valid workbooks, and a reproducible log.
+The minimum acceptable system still needs one final command, all 12 numeric forecasts, traceable calculations, all four valid workbooks, a reproducible log, and one auditable event-driven forecast revision demonstration. Synthetic augmentation is optional unless its real holdout ablation passes.

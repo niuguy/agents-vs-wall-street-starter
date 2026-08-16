@@ -1,18 +1,109 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { assertContract, CONTRACTS, validateContract } from "../src/domain/contracts.mjs";
+import {
+  assertContract,
+  CONTRACTS,
+  validateContract,
+  validateDependencyGraph,
+  validateForecastPlanIntegrity,
+  validateForecastRevisionIntegrity,
+} from "../src/domain/contracts.mjs";
 
-test("all six production contracts declare required fields", () => {
+test("all production contracts declare required fields", () => {
   assert.deepEqual(Object.keys(CONTRACTS), [
     "Document",
     "Evidence",
     "Assumption",
+    "Event",
+    "ForecastPlan",
+    "AgentDecision",
     "Forecast",
+    "ForecastVersion",
+    "ForecastRevision",
     "ValidationResult",
     "RunManifest",
   ]);
   for (const contract of Object.values(CONTRACTS)) assert.ok(contract.required.length > 0);
+});
+
+function validPlan() {
+  return {
+    id: "plan-1",
+    ticker: "ADI",
+    period: "FY2026Q3",
+    metricId: "ADI.revenue",
+    asOf: "2026-08-16T17:15:00+01:00",
+    recipeId: "guidance-midpoint",
+    formulaVersion: "1",
+    evidenceIds: ["evidence-1"],
+    inputBindings: { guidance: { evidenceId: "evidence-1", value: 3900 } },
+    assumptions: [],
+    sensitivities: [],
+    missingInputs: [],
+    conflicts: [],
+    confidence: 0.8,
+    decisionTrace: ["Selected cited management range."],
+    status: "ACCEPTED",
+  };
+}
+
+test("forecast plans fail closed on dangling evidence and unknown recipes", () => {
+  const plan = validPlan();
+  assert.deepEqual(validateForecastPlanIntegrity(plan, {
+    evidenceIds: new Set(["evidence-1"]),
+    recipeIds: new Set(["guidance-midpoint"]),
+  }), []);
+  const errors = validateForecastPlanIntegrity(plan, {
+    evidenceIds: new Set(),
+    recipeIds: new Set(["previous-actual"]),
+  });
+  assert.ok(errors.some((error) => /unknown evidence/.test(error)));
+  assert.ok(errors.some((error) => /unknown recipe/.test(error)));
+});
+
+test("dependency graphs reject dangling nodes and cycles", () => {
+  assert.deepEqual(validateDependencyGraph([
+    { from: "evidence-1", to: "plan-1" },
+    { from: "plan-1", to: "forecast-1" },
+  ], { nodeIds: new Set(["evidence-1", "plan-1", "forecast-1"]) }), []);
+  const errors = validateDependencyGraph([
+    { from: "plan-1", to: "forecast-1" },
+    { from: "forecast-1", to: "plan-1" },
+    { from: "missing", to: "plan-1" },
+  ], { nodeIds: new Set(["plan-1", "forecast-1"]) });
+  assert.ok(errors.some((error) => /cycle/.test(error)));
+  assert.ok(errors.some((error) => /dangling/.test(error)));
+});
+
+test("forecast revisions require an existing distinct parent and event", () => {
+  const revision = {
+    id: "revision-1",
+    parentVersionId: "version-0",
+    childVersionId: "version-1",
+    eventId: "event-1",
+    createdAt: "2026-08-17T08:00:00Z",
+    affectedMetricIds: ["ADI.revenue"],
+    unchangedMetricIds: ["ADI.adjusted_gross_margin"],
+    supersededEvidenceIds: ["old-guide"],
+    beforeAfter: { "ADI.revenue": { before: 3900, after: 4000 } },
+    calculationDeltas: [{ metricId: "ADI.revenue", delta: 100 }],
+    citations: ["new-guide"],
+    confidence: 0.9,
+    decision: "CHANGE",
+    explanation: "A newer authoritative range superseded the old range.",
+  };
+  assert.deepEqual(validateForecastRevisionIntegrity(revision, {
+    versionIds: new Set(["version-0"]),
+    eventIds: new Set(["event-1"]),
+  }), []);
+  const errors = validateForecastRevisionIntegrity(
+    { ...revision, parentVersionId: "missing", childVersionId: "missing", eventId: "missing-event" },
+    { versionIds: new Set(["version-0"]), eventIds: new Set(["event-1"]) },
+  );
+  assert.ok(errors.some((error) => /differ/.test(error)));
+  assert.ok(errors.some((error) => /unknown parent/.test(error)));
+  assert.ok(errors.some((error) => /unknown event/.test(error)));
 });
 
 test("contract validation rejects missing, invalid-date and non-finite document values", () => {
