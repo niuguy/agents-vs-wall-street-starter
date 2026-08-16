@@ -126,6 +126,14 @@ export async function buildHistoricalDataset({
       expectedPeriods.has(`${evidence.metricId}|${evidence.period}`),
   );
   const { labels, audits } = reconcileLabels(labelCandidates);
+  const challengeMetricIds = new Set(METRIC_CATALOG.map((metric) => metric.id));
+  const driverCandidates = allCandidates.filter(
+    (evidence) =>
+      evidence.evidenceType === "REPORTED_ACTUAL" &&
+      challengeMetricIds.has(evidence.metricId) &&
+      years.includes(fiscalYear(evidence.period)),
+  );
+  const { labels: driverActuals } = reconcileLabels(driverCandidates);
   const guidanceEvidence = allCandidates.filter(
     (evidence) =>
       evidence.evidenceType === "MANAGEMENT_GUIDANCE" &&
@@ -157,6 +165,12 @@ export async function buildHistoricalDataset({
     ),
     guidanceEvidence: Object.freeze(
       guidanceEvidence.sort(
+        (left, right) =>
+          left.metricId.localeCompare(right.metricId) || left.period.localeCompare(right.period),
+      ),
+    ),
+    driverActuals: Object.freeze(
+      driverActuals.sort(
         (left, right) =>
           left.metricId.localeCompare(right.metricId) || left.period.localeCompare(right.period),
       ),

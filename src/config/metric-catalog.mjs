@@ -19,6 +19,18 @@ export const METRIC_CATALOG = Object.freeze(
   ),
 );
 
+export const DRIVER_METRIC_IDS = Object.freeze(new Set([
+  "DE.tariff_refund",
+  "DE.ppa_tariff_refund_share",
+  "DE.pretax_income",
+  "DE.income_tax_provision",
+  "DE.diluted_shares",
+]));
+
+export function isKnownEvidenceMetric(metricId) {
+  return BY_ID.has(metricId) || DRIVER_METRIC_IDS.has(metricId);
+}
+
 const BY_KEY = new Map(METRIC_CATALOG.map((metric) => [`${metric.ticker}|${metric.label}`, metric]));
 const BY_ID = new Map(METRIC_CATALOG.map((metric) => [metric.id, metric]));
 

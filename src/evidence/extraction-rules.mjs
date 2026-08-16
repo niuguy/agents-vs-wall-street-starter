@@ -109,6 +109,19 @@ function historicalComparison({ rawValue, value, period, unit, accountingBasis, 
   };
 }
 
+function managementCommentary({ rawValue, value, period, unit, accountingBasis, ...extra }) {
+  return {
+    rawValue: String(rawValue),
+    value,
+    period,
+    unit,
+    accountingBasis,
+    evidenceType: "MANAGEMENT_COMMENTARY",
+    qualifier: "DRIVER",
+    ...extra,
+  };
+}
+
 function filingRelease(document) {
   return document.documentType === "FILING" && /q[1-4]-8k|h[12]-8k/.test(document.relativePath);
 }
@@ -455,6 +468,74 @@ const RULES = [
         unit: "USDm",
         accountingBasis: "GAAP",
         qualifier: "NON_RECURRING_DRIVER",
+      }),
+  },
+  {
+    id: "de-pretax-income",
+    ticker: "DE",
+    metricId: "DE.pretax_income",
+    applies: filingRelease,
+    maximumMatches: 1,
+    pattern: /\|\s*Income of Consolidated Group before Income\s*\|[^\n]*\n\|\s*Taxes\s*\|(?<row>[^\n]+)/gi,
+    build: ({ groups, document }) =>
+      actual({
+        rawValue: rowValue(groups.row),
+        value: normalizeFinancialValue({ rawValue: rowValue(groups.row), sourceUnit: "USDm", targetUnit: "USDm" }),
+        period: normalizeReportingPeriod(document.period),
+        unit: "USDm",
+        accountingBasis: "GAAP",
+        qualifier: "REFUND_TAX_DRIVER",
+      }),
+  },
+  {
+    id: "de-income-tax-provision",
+    ticker: "DE",
+    metricId: "DE.income_tax_provision",
+    applies: filingRelease,
+    maximumMatches: 1,
+    pattern: /\|\s*Provision for income taxes\s*\|(?<row>[^\n]+)/gi,
+    build: ({ groups, document }) =>
+      actual({
+        rawValue: rowValue(groups.row),
+        value: normalizeFinancialValue({ rawValue: rowValue(groups.row), sourceUnit: "USDm", targetUnit: "USDm" }),
+        period: normalizeReportingPeriod(document.period),
+        unit: "USDm",
+        accountingBasis: "GAAP",
+        qualifier: "REFUND_TAX_DRIVER",
+      }),
+  },
+  {
+    id: "de-diluted-shares",
+    ticker: "DE",
+    metricId: "DE.diluted_shares",
+    applies: filingRelease,
+    maximumMatches: 1,
+    pattern: /Average Shares Outstanding[\s\S]{0,500}?\|\s*Diluted\s*\|(?<row>[^\n]+)/gi,
+    build: ({ groups, document }) =>
+      actual({
+        rawValue: rowValue(groups.row),
+        value: normalizeFinancialValue({ rawValue: rowValue(groups.row), sourceUnit: "USDm", targetUnit: "USDm" }),
+        period: normalizeReportingPeriod(document.period),
+        unit: "m shares",
+        accountingBasis: "GAAP",
+        qualifier: "REFUND_PER_SHARE_DRIVER",
+      }),
+  },
+  {
+    id: "de-ppa-tariff-refund-share",
+    ticker: "DE",
+    metricId: "DE.ppa_tariff_refund_share",
+    applies: (document) =>
+      document.documentType === "CALL_TRANSCRIPT" && document.relativePath.includes("call-qna"),
+    pattern: /remaining (?<value>\d+(?:\.\d+)?)% went to the large ag business/gi,
+    build: ({ groups, document }) =>
+      managementCommentary({
+        rawValue: groups.value,
+        value: normalizeFinancialValue({ rawValue: groups.value, sourceUnit: "%", targetUnit: "%" }),
+        period: normalizeReportingPeriod(document.period),
+        unit: "%",
+        accountingBasis: "GAAP",
+        qualifier: "NON_RECURRING_ALLOCATION",
       }),
   },
 ];

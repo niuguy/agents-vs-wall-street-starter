@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 
-import { getMetricDefinitionById, metricsForTicker } from "../config/metric-catalog.mjs";
+import { isKnownEvidenceMetric, metricsForTicker } from "../config/metric-catalog.mjs";
 import { assertContract } from "../domain/contracts.mjs";
 import { applyExtractionRule, rulesForTicker } from "./extraction-rules.mjs";
 
@@ -250,10 +250,7 @@ export function assertEvidenceBundle(result) {
     );
   }
   for (const evidence of result.selected) {
-    if (evidence.metricId.includes("tariff_refund")) continue;
-    try {
-      getMetricDefinitionById(evidence.metricId);
-    } catch {
+    if (!isKnownEvidenceMetric(evidence.metricId)) {
       throw new Error(`Selected evidence has an unknown metric: ${evidence.metricId}`);
     }
   }

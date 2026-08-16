@@ -14,6 +14,8 @@
     "check:evidence": "node scripts/extract-evidence.mjs --check",
     "backtest": "node scripts/run-backtest.mjs",
     "check:backtest": "node scripts/run-backtest.mjs --baseline --check",
+    "forecast:models": "node scripts/run-forecast-models.mjs",
+    "check:models": "node scripts/run-forecast-models.mjs --check",
     "setup:entry": "node scripts/setup-entry.mjs",
     "check:entry": "node scripts/check-entry.mjs",
     "check:forecasts": "node scripts/check-forecasts.mjs submission",

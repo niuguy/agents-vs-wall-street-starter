@@ -252,6 +252,10 @@ npm run backtest -- --compare-models
 feat: add backtested company forecasting models
 ```
 
+## Deferred optimization — context-rot robustness
+
+After the deterministic forecasting pipeline and submission path are complete, add controlled robustness tests for any LLM-assisted interpretation. Hold the historical event and task fixed while varying context size, evidence position, ordering, and realistic financial distractors such as wrong-period actuals, GAAP versus adjusted values, superseded guidance, and segment-versus-company metrics. Compare focused, standard event-bundle, distractor-stress, and large-context conditions. Record extraction accuracy, citation accuracy, forecast error, abstentions, latency, and token cost by model version. This optimization must not delay the deterministic four-company implementation or the 45-minute run gate.
+
 ## Step 6 — Add bias, freshness, and financial-consistency gates
 
 ### Deliverables
