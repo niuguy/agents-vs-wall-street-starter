@@ -12,6 +12,8 @@ import {
 
 test("all production contracts declare required fields", () => {
   assert.deepEqual(Object.keys(CONTRACTS), [
+    "CompanySpec",
+    "TargetSpec",
     "Document",
     "Evidence",
     "Assumption",
@@ -25,6 +27,29 @@ test("all production contracts declare required fields", () => {
     "RunManifest",
   ]);
   for (const contract of Object.values(CONTRACTS)) assert.ok(contract.required.length > 0);
+});
+
+test("company and target specifications are typed before planning", () => {
+  const target = {
+    id: "NEW:FY2027:NEW.profit",
+    ticker: "NEW",
+    period: "FY2027",
+    metricId: "NEW.profit",
+    label: "Operating profit",
+    unit: "USDm",
+    accountingBasis: "GAAP",
+    outputFile: "NEW-FY2027.xlsx",
+    workbookCell: "C7",
+    allowedRecipeIds: ["revenue-margin-bridge"],
+  };
+  assert.deepEqual(validateContract("TargetSpec", target), []);
+  assert.deepEqual(validateContract("CompanySpec", {
+    company: "New Company",
+    ticker: "NEW",
+    period: "FY2027",
+    outputFile: "NEW-FY2027.xlsx",
+    targets: [target],
+  }), []);
 });
 
 function validPlan() {

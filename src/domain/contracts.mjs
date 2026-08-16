@@ -23,6 +23,48 @@ export const PLAN_STATUSES = Object.freeze(["PROPOSED", "ACCEPTED", "ABSTAINED",
 export const REVISION_DECISIONS = Object.freeze(["CHANGE", "NO_CHANGE", "ABSTAIN"]);
 
 export const CONTRACTS = Object.freeze({
+  CompanySpec: Object.freeze({
+    required: Object.freeze([
+      "company",
+      "ticker",
+      "period",
+      "outputFile",
+      "targets",
+    ]),
+    properties: Object.freeze({
+      company: text,
+      ticker: text,
+      period: text,
+      outputFile: text,
+      targets: Object.freeze({ type: "array", items: Object.freeze({ type: "object" }) }),
+    }),
+  }),
+  TargetSpec: Object.freeze({
+    required: Object.freeze([
+      "id",
+      "ticker",
+      "period",
+      "metricId",
+      "label",
+      "unit",
+      "accountingBasis",
+      "outputFile",
+      "workbookCell",
+      "allowedRecipeIds",
+    ]),
+    properties: Object.freeze({
+      id: text,
+      ticker: text,
+      period: text,
+      metricId: text,
+      label: text,
+      unit: text,
+      accountingBasis: Object.freeze({ type: "enum", values: ACCOUNTING_BASES }),
+      outputFile: text,
+      workbookCell: text,
+      allowedRecipeIds: identifierList,
+    }),
+  }),
   Document: Object.freeze({
     required: Object.freeze([
       "id",
