@@ -57,6 +57,20 @@ Start from the supplied files in `challenge/templates/`. Do not rename the `Summ
 
 Run `npm install` and `npm run setup:entry` once. Complete the private `entry.json` and `architecture/index.html`, then use `npm run check:submission` before uploading. It checks the entry record, architecture file and four workbooks. It does not judge whether the forecasts are good.
 
+## Implemented forecast pipeline
+
+The repository now contains a complete offline fixture pipeline: typed inventory and event retrieval, structured cited evidence, leakage-safe walk-forward backtests, a bounded reusable company-analysis agent, deterministic financial recipes, freshness/bias/consistency gates, immutable forecast versions and event revisions, and atomic template-preserving workbook publication.
+
+```bash
+npm ci
+npm test
+npm run forecast -- --fixture --as-of=2026-08-16T17:15:00+01:00
+npm run replay:event -- --fixture guidance-update
+npm run check:forecasts
+```
+
+The final forecast command needs no API key or network access. It records plans, fallback decisions, source/output hashes, calculations, validation results and runtime in a timestamped ignored log. Read [RUNBOOK.md](RUNBOOK.md) for private entry setup, recovery and upload instructions, and open [architecture/index.html](architecture/index.html) for the implemented design.
+
 ## Optional document-search helper
 
 [`starter/search.py`](starter/search.py) is a small, dependency-free example of searching the supplied Markdown corpus and producing a cited research note. It does not make forecasts or edit a workbook.
@@ -72,7 +86,8 @@ Use `HD`, `ADI`, `HAS` or `DE` for the four challenge companies. The output cont
 
 ```text
 challenge/                 Companies, metrics, workbooks and historical documents
-architecture/index.html    Template for the required architecture explanation
+architecture/index.html    Self-contained implemented architecture explanation
+RUNBOOK.md                  Installation, final-run, replay, recovery and upload procedure
 entry.template.json        Template for private team and agent details
 submission/                Put the four completed workbooks here
 logs/                      Save the final clear-run log here
