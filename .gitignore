@@ -9,3 +9,4 @@ backtests/generated/
 !.env.example
 entry.json
 submission/*.xlsx
+logs/
