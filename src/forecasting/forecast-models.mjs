@@ -3,11 +3,11 @@ import crypto from "node:crypto";
 import { assertContract } from "../domain/contracts.mjs";
 import { getMetricDefinitionById, metricsForTicker } from "../config/metric-catalog.mjs";
 import {
-  applyCadenceTransform,
   median,
   MODEL_VERSION,
   predecessorPeriod,
 } from "./model-comparison.mjs";
+import { evaluateRecipe } from "./recipe-engine.mjs";
 
 const SENSITIVITY_NAMES = Object.freeze({
   "HD.net_sales": "Q2 seasonal demand and acquired-distribution contribution",
@@ -40,8 +40,11 @@ function timestamp(asOf) {
 }
 
 function roundForUnit(value, unit) {
-  const digits = unit === "USDm" ? 0 : unit === "GBPm" || unit === "%" ? 1 : 2;
-  return Number(value.toFixed(digits));
+  return Number(value.toFixed(digitsForUnit(unit)));
+}
+
+function digitsForUnit(unit) {
+  return unit === "USDm" ? 0 : unit === "GBPm" || unit === "%" ? 1 : 2;
 }
 
 function historicalPairs(dataset, metricId, targetPeriod) {
@@ -174,13 +177,25 @@ function forecastMetric({ company, result, metric, dataset, selection, backtestR
   let rationale;
   let confidence;
   let selectionReason = selection.reason;
+  let recipeId;
+  let recipeInputs;
+  let recipeInputEvidence;
 
   const useDirectGuide = guide && (
     selection.selectedMethodId === "GUIDANCE_MIDPOINT" ||
     metric.id === "HAS.pre_exceptional_operating_profit"
   );
   if (useDirectGuide) {
-    point = guide.value;
+    recipeId = Number.isFinite(guide.rangeLow) && Number.isFinite(guide.rangeHigh) && guide.qualifier !== "TOP_OF_RANGE"
+      ? "guidance-midpoint"
+      : "guidance-point";
+    recipeInputs = recipeId === "guidance-midpoint"
+      ? { rangeLow: guide.rangeLow, rangeHigh: guide.rangeHigh, outputDigits: digitsForUnit(metric.unit) }
+      : { guidancePoint: guide.value, outputDigits: digitsForUnit(metric.unit) };
+    recipeInputEvidence = Object.fromEntries(
+      Object.keys(recipeInputs).map((name) => [name, name === "outputDigits" ? [] : [guide.id]]),
+    );
+    point = evaluateRecipe(recipeId, recipeInputs).pointEstimate;
     methodId = guide.qualifier === "TOP_OF_RANGE" ? "MANAGEMENT_GUIDANCE_TOP" : "GUIDANCE_MIDPOINT";
     evidenceIds = [guide.id];
     trace = [`Management guidance ${guide.rangeLow ?? guide.value}–${guide.rangeHigh ?? guide.value} ${guide.unit}; selected point ${guide.value}.`];
@@ -198,7 +213,10 @@ function forecastMetric({ company, result, metric, dataset, selection, backtestR
   } else if (sequential && driver && (
     selection.selectedMethodId === "SEQUENTIAL_GUIDANCE_BRIDGE" || metric.id === "ADI.adjusted_gross_margin"
   )) {
-    point = driver.value + sequential.value / 100;
+    recipeId = "sequential-change";
+    recipeInputs = { currentActual: driver.value, changeBps: sequential.value, outputDigits: digitsForUnit(metric.unit) };
+    recipeInputEvidence = { currentActual: [driver.id], changeBps: [sequential.id], outputDigits: [] };
+    point = evaluateRecipe(recipeId, recipeInputs).pointEstimate;
     methodId = "SEQUENTIAL_GUIDANCE_BRIDGE";
     evidenceIds = [driver.id, sequential.id];
     trace = [`${driver.value}% + (${sequential.value} bps ÷ 100) = ${point}%`];
@@ -227,7 +245,20 @@ function forecastMetric({ company, result, metric, dataset, selection, backtestR
       evidenceIds.push(...recurring.evidenceIds);
       trace.push(recurring.trace);
     }
-    point = applyCadenceTransform(driverValue, pairs.map((pair) => pair.transform), metric.unit);
+    recipeId = "in-period-cadence";
+    recipeInputs = {
+      driverValue,
+      historicalTransforms: pairs.map((pair) => pair.transform),
+      transformMode: metric.unit === "%" ? "ADDITIVE" : "MULTIPLICATIVE",
+      outputDigits: digitsForUnit(metric.unit),
+    };
+    recipeInputEvidence = {
+      driverValue: [...evidenceIds],
+      historicalTransforms: pairs.flatMap((pair) => [pair.target.sourceEvidenceId, pair.driver.sourceEvidenceId]),
+      transformMode: [],
+      outputDigits: [],
+    };
+    point = evaluateRecipe(recipeId, recipeInputs).pointEstimate;
     const central = median(pairs.map((pair) => pair.transform));
     methodId = "IN_PERIOD_CADENCE";
     trace.push(
@@ -240,7 +271,10 @@ function forecastMetric({ company, result, metric, dataset, selection, backtestR
     rationale = selection.reason;
     confidence = 0.68;
   } else {
-    point = previous.value;
+    recipeId = "previous-actual";
+    recipeInputs = { previousActual: previous.value, outputDigits: digitsForUnit(metric.unit) };
+    recipeInputEvidence = { previousActual: [previous.sourceEvidenceId], outputDigits: [] };
+    point = evaluateRecipe(recipeId, recipeInputs).pointEstimate;
     methodId = "PREVIOUS_ACTUAL";
     evidenceIds = [previous.sourceEvidenceId];
     trace = [`No backtested adjustment beat the simple baseline; carry forward ${previous.period} actual ${previous.value} ${previous.unit}.`];
@@ -285,6 +319,12 @@ function forecastMetric({ company, result, metric, dataset, selection, backtestR
     sensitivityDrivers,
     counterargument: COUNTERARGUMENTS[company.ticker],
     selectionReason,
+    recipeId,
+    formulaVersion: "forecast-recipes-v1",
+    recipeInputs: Object.freeze(recipeInputs),
+    recipeInputEvidence: Object.freeze(
+      Object.fromEntries(Object.entries(recipeInputEvidence).map(([name, ids]) => [name, Object.freeze([...new Set(ids)])])),
+    ),
   });
   return { forecast: Object.freeze(forecast), assumption: Object.freeze(assumption) };
 }

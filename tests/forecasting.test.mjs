@@ -10,6 +10,7 @@ import { buildEventBundle, loadChallengeCompanies } from "../src/data/event-bund
 import { validateContract } from "../src/domain/contracts.mjs";
 import { assertEvidenceBundle, extractEvidenceBundle } from "../src/evidence/extract-evidence.mjs";
 import { buildChallengeForecasts } from "../src/forecasting/forecast-models.mjs";
+import { evaluateRecipe } from "../src/forecasting/recipe-engine.mjs";
 import {
   runCandidateModelBacktests,
   selectForecastMethods,
@@ -77,6 +78,11 @@ test("all 12 current forecasts are finite, typed, cited and deterministic", asyn
     assert.ok(Number.isFinite(forecast.pointEstimate));
     assert.ok(forecast.evidenceIds.length > 0);
     assert.ok(forecast.calculationTrace.length > 0);
+    assert.equal(
+      Number(evaluateRecipe(forecast.recipeId, forecast.recipeInputs).pointEstimate.toFixed(8)),
+      Number(forecast.pointEstimate.toFixed(8)),
+      `${forecast.metricId} must be calculated by its declared deterministic recipe`,
+    );
     assert.ok(forecast.interval.low <= forecast.pointEstimate);
     assert.ok(forecast.pointEstimate <= forecast.interval.high);
     for (const sensitivity of forecast.sensitivityDrivers) {
