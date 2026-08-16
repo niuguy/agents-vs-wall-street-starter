@@ -12,15 +12,13 @@ npm test
 npm run lint
 ```
 
-No API key is required for the deterministic or recorded-response test runs. Required LLM mode needs an OpenAI-compatible chat-completions endpoint:
+No API key is required for the deterministic or recorded-response test runs. Required LLM mode uses the OpenAI Responses API and reads the key already present in the environment:
 
 ```bash
-export LLM_API_URL="https://your-provider.example/v1/chat/completions"
-export LLM_API_KEY="..."
-export LLM_MODEL="your-exact-model-id"
+export OPENAI_API_KEY="..."
 ```
 
-Optionally set `LLM_CACHE_DIR`; it defaults to ignored `research/model-cache/`. Do not put secrets in `entry.json`, command arguments, source files, model prompts or cached responses.
+The defaults are `gpt-5.6-luna`, low reasoning, the official `/v1/responses` endpoint, a 6,000-token response cap per API turn and a 20,000-total-token validation cap per company. Optionally set `OPENAI_MODEL`, `OPENAI_REASONING_EFFORT`, `OPENAI_BASE_URL`, `OPENAI_MAX_OUTPUT_TOKENS` or `LLM_CACHE_DIR`. The legacy provider-compatible `LLM_API_URL`, `LLM_API_KEY` and `LLM_MODEL` variables remain supported. Do not put secrets in `entry.json`, command arguments, source files, model prompts or cached responses.
 
 ## Private entry setup
 
@@ -38,7 +36,7 @@ The implemented technical values are:
 
 - Build style: `hybrid`
 - Harness/framework: bounded typed company-analysis agent plus deterministic Node.js pipeline
-- Primary model: use the exact `LLM_MODEL` value from the accepted live manifest; list deterministic recipes separately as the calculator/fallback
+- Primary model: use the exact `OPENAI_MODEL` value (or the default `gpt-5.6-luna`) from the accepted live manifest; list deterministic recipes separately as the calculator/fallback
 - Languages/frameworks: JavaScript ESM, Node.js, SheetJS; Python only for the supplied starter tests
 - Human input during final run: invoke the command and manually upload the four validated workbooks
 - Repository: `https://github.com/niuguy/agents-vs-wall-street-starter`

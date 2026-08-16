@@ -53,6 +53,107 @@ export function buildCompanyPlanPrompt({
   }, null, 2);
 }
 
+export function buildCompanyPlanOutputSchema(targetContexts) {
+  const recipes = new Map(listForecastRecipes().map((recipe) => [recipe.id, recipe]));
+  const metricIds = targetContexts.map((context) => context.targetSpec.metricId);
+  const recipeIds = [...new Set(targetContexts.flatMap((context) => context.targetSpec.allowedRecipeIds))];
+  const inputNames = [...new Set(targetContexts.flatMap((context) => [
+    ...Object.keys(context.fallbackPlanDraft.inputBindings),
+    ...context.targetSpec.allowedRecipeIds.flatMap((recipeId) => [
+      ...(recipes.get(recipeId)?.requiredInputs ?? []),
+      ...(recipes.get(recipeId)?.optionalInputs ?? []),
+    ]),
+  ]))];
+  return {
+    type: "object",
+    properties: {
+      plans: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            metricId: { type: "string", enum: metricIds },
+            recipeId: { type: "string", enum: recipeIds },
+            inputBindings: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  name: { type: "string", enum: inputNames },
+                  value: {
+                    anyOf: [
+                      { type: "number" },
+                      { type: "string" },
+                      { type: "array", items: { type: "number" } },
+                    ],
+                  },
+                  evidenceIds: { type: "array", items: { type: "string" } },
+                },
+                required: ["name", "value", "evidenceIds"],
+                additionalProperties: false,
+              },
+            },
+            assumptions: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  statement: { type: "string" },
+                  rationale: { type: "string" },
+                  confidence: { type: "number", minimum: 0, maximum: 1 },
+                },
+                required: ["statement", "rationale", "confidence"],
+                additionalProperties: false,
+              },
+            },
+            sensitivities: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  name: { type: "string" },
+                  direction: { type: "string" },
+                },
+                required: ["name", "direction"],
+                additionalProperties: false,
+              },
+            },
+            missingInputs: { type: "array", items: { type: "string" } },
+            conflicts: { type: "array", items: { type: "string" } },
+            confidence: { type: "number", minimum: 0, maximum: 1 },
+            decisionTrace: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  step: { type: "string" },
+                  reason: { type: "string" },
+                },
+                required: ["step", "reason"],
+                additionalProperties: false,
+              },
+            },
+          },
+          required: [
+            "metricId",
+            "recipeId",
+            "inputBindings",
+            "assumptions",
+            "sensitivities",
+            "missingInputs",
+            "conflicts",
+            "confidence",
+            "decisionTrace",
+          ],
+          additionalProperties: false,
+        },
+      },
+    },
+    required: ["plans"],
+    additionalProperties: false,
+  };
+}
+
 export const COMPANY_PLAN_TOOL_DEFINITIONS = Object.freeze([
   {
     type: "function",

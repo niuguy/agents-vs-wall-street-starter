@@ -68,7 +68,7 @@
     <li>Emit a typed <code>ForecastPlan</code> with assumptions, conflicts, missing inputs, sensitivities, confidence and trace.</li>
     <li>Accept only schema-valid, cited plans for the assigned company and metric. Iterations, tool calls, wall time and estimated model tokens are bounded.</li>
   </ol>
-  <p>The runtime has three explicit modes. Deterministic mode creates a backtested fallback plan before calculation. LLM mode uses an OpenAI-compatible provider adapter and may fall back after a recorded failure. Required LLM mode stops before publication unless all 12 plans are <code>ACCEPTED</code> with <code>FINISH</code> decisions. Timeouts, tool calls, repair attempts, wall time and reported tokens are bounded; it never silently invents an input.</p>
+  <p>The runtime has three explicit modes. Deterministic mode creates a backtested fallback plan before calculation. LLM mode uses the OpenAI Responses API by default, with a legacy provider-compatible path, and may fall back after a recorded failure. Required LLM mode stops before publication unless all 12 plans are <code>ACCEPTED</code> with <code>FINISH</code> decisions. The OpenAI path uses strict JSON-schema output, bounded function calls and an environment-only API key. Timeouts, tool calls, repair attempts, wall time and reported tokens are bounded; it never silently invents an input.</p>
 
   <h2>Deterministic forecast boundary</h2>
   <p>The agent cannot make a workbook value authoritative. It selects from a versioned library, including previous actual, seasonal trend, guidance midpoint/point, sequential basis-point change, in-period cadence, revenue-margin bridge, EPS bridge, H1-plus-H2 and segment-to-enterprise reconciliation. Every recipe declares required inputs, identity, formula version and sensitivity directions. Only after plan validation does the engine evaluate the recipe. It rejects missing, non-finite and invalid denominator inputs and applies explicit output-unit rounding.</p>
@@ -119,7 +119,7 @@ npm run check:forecasts</code></pre>
 
   <h2>Known weaknesses and next work</h2>
   <ul>
-    <li>The LLM adapter requires an operator-configured OpenAI-compatible endpoint, key and model. Recorded-response tests prove the boundary offline, but they are not evidence that a particular live provider passed.</li>
+    <li>The default live planner requires <code>OPENAI_API_KEY</code> and uses <code>gpt-5.6-luna</code> with low reasoning unless explicitly overridden. Provider access, rate limits and model behavior remain external runtime dependencies, so the strict gate still fails closed.</li>
     <li>The live market-data provider remains an interface with tested outage/update behavior; the frozen corpus is still the submission data source unless a production feed is configured.</li>
     <li>Historical samples are small. Backtest improvements can be noisy, and the local relative-error proxy is not the hidden judging score.</li>
     <li>Some company adjustments remain configured applications of generic recipes. Hundreds-company production use would need monitored taxonomy expansion and analyst review queues for persistent ambiguities.</li>
@@ -128,7 +128,7 @@ npm run check:forecasts</code></pre>
   </ul>
 
   <h2>Operating envelope</h2>
-  <p>The strict recorded-response rehearsal is comfortably below the 45-minute window. A genuinely LLM-planned final run uses <code>npm run forecast:llm -- --as-of=2026-08-16T17:15:00+01:00</code> and must pass <code>npm run check:llm-run</code>; its duration and model ID must come from that live manifest. The exact final commit is captured automatically and should be copied into private <code>entry.json</code>. See <code>RUNBOOK.md</code> for configuration, recovery and upload instructions.</p>
+  <p>The strict recorded-response rehearsal is comfortably below the 45-minute window. The fresh-cache live validation on 16 August 2026 used <code>gpt-5.6-luna</code>, produced 12 accepted plans with no fallback, and completed all four companies in 9.3 seconds. A final run uses <code>npm run forecast:llm -- --as-of=2026-08-16T17:15:00+01:00</code> and must pass <code>npm run check:llm-run</code>; its duration and model ID come from that run's manifest. The exact final commit is captured automatically and should be copied into private <code>entry.json</code>. See <code>RUNBOOK.md</code> for configuration, recovery and upload instructions.</p>
 </main>
 </body>
 </html>

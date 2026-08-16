@@ -94,12 +94,14 @@ function safeLogName(timestamp, prefix = "run") {
   return `${prefix}-${timestamp.replace(/[:.]/g, "-")}.json`;
 }
 
-function redact(value) {
+export function redact(value) {
   if (Array.isArray(value)) return value.map(redact);
   if (!value || typeof value !== "object") return value;
   return Object.fromEntries(Object.entries(value).map(([key, item]) => [
     key,
-    /secret|token|password|authorization|api.?key/i.test(key) ? "[REDACTED]" : redact(item),
+    /^(?:input|output|total|cached|reasoning)Tokens$/i.test(key)
+      ? redact(item)
+      : /secret|token|password|authorization|api.?key/i.test(key) ? "[REDACTED]" : redact(item),
   ]));
 }
 

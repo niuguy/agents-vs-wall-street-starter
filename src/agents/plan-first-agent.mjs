@@ -13,7 +13,7 @@ export const PLAN_FIRST_LIMITS = Object.freeze({
   maxIterations: 2,
   maxToolCalls: 24,
   maxWallTimeMs: 90_000,
-  maxModelTokens: 12_000,
+  maxModelTokens: 20_000,
 });
 
 function stableId(parts) {
@@ -74,7 +74,12 @@ function normalizeProposal(raw, targetContext) {
   if (raw.metricId && raw.metricId !== target.metricId) return raw;
   if (raw.period && raw.period !== target.period) return raw;
   const recipeId = raw.recipeId;
-  const bindings = raw.inputBindings ?? {};
+  const bindings = Array.isArray(raw.inputBindings)
+    ? Object.fromEntries(raw.inputBindings.map((binding) => [binding?.name, {
+      value: binding?.value,
+      evidenceIds: binding?.evidenceIds ?? [],
+    }]))
+    : raw.inputBindings ?? {};
   const evidenceIds = [...new Set([...(raw.evidenceIds ?? []), ...evidenceIdsFromBindings(bindings)])];
   const assumptions = (raw.assumptions ?? []).map((item, index) => {
     const statement = typeof item === "string" ? item : item?.statement;

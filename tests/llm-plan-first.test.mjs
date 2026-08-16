@@ -10,7 +10,7 @@ import { buildLlmPlanFirstForecasts, validatePlanForTarget } from "../src/agents
 import { createRecordedFixturePlanner } from "../src/agents/recorded-planner.mjs";
 import { calculateForecastsFromPlans } from "../src/forecasting/plan-calculator.mjs";
 import { evaluateRecipe } from "../src/forecasting/recipe-engine.mjs";
-import { runForecastPipeline } from "../src/run.mjs";
+import { redact, runForecastPipeline } from "../src/run.mjs";
 
 const AS_OF = "2026-08-16T16:15:00.000Z";
 const repositoryRoot = path.resolve(import.meta.dirname, "..");
@@ -262,7 +262,99 @@ test("LLM adapter executes bounded tools, caches responses and never persists it
   }
 });
 
+test("OpenAI Responses adapter uses structured plans, continues tool calls and never persists its key", async () => {
+  const temporaryRoot = await fs.mkdtemp(path.join(os.tmpdir(), "openai-responses-adapter-"));
+  const requests = [];
+  const responses = [
+    {
+      id: "resp-1",
+      status: "completed",
+      output: [{ type: "function_call", call_id: "call-1", name: "listForecastRecipes", arguments: "{}" }],
+      usage: { input_tokens: 10, output_tokens: 5, total_tokens: 15 },
+    },
+    {
+      id: "resp-2",
+      status: "completed",
+      output: [{
+        type: "message",
+        content: [{ type: "output_text", text: JSON.stringify({
+          plans: [{
+            metricId: "NOVA.operating_profit",
+            recipeId: "revenue-margin-bridge",
+            inputBindings: [
+              { name: "revenue", value: 275, evidenceIds: ["nova-revenue"] },
+              { name: "marginPercent", value: 12, evidenceIds: ["nova-margin"] },
+              { name: "outputDigits", value: 0, evidenceIds: [] },
+            ],
+            assumptions: [],
+            sensitivities: [],
+            missingInputs: [],
+            conflicts: [],
+            confidence: 0.7,
+            decisionTrace: [],
+          }],
+        }) }],
+      }],
+      usage: { input_tokens: 11, output_tokens: 6, total_tokens: 17 },
+    },
+  ];
+  const fetchImpl = async (_url, options) => {
+    requests.push(options);
+    return { ok: true, json: async () => responses.shift() };
+  };
+  try {
+    const planner = createLlmPlanner({
+      apiUrl: "https://api.openai.invalid/v1/responses",
+      apiKey: "super-secret-openai-test-key",
+      modelId: "gpt-test",
+      protocol: "responses",
+      fetchImpl,
+      cacheDirectory: temporaryRoot,
+    });
+    const targetBundle = unseenTargetBundle();
+    const args = {
+      companySpec: targetBundle.companySpecs[0],
+      targetContexts: targetBundle.targets,
+      evidence: targetBundle.targets[0].evidence,
+      asOf: AS_OF,
+      validationFeedback: {},
+      callTool: async (name) => name === "listForecastRecipes" ? [{ id: "revenue-margin-bridge" }] : null,
+    };
+    const first = await planner(args);
+    const second = await planner(args);
+    assert.equal(requests.length, 2);
+    assert.equal(first.cacheHit, false);
+    assert.equal(second.cacheHit, true);
+    assert.equal(first.usage.totalTokens, 32);
+    assert.equal(JSON.parse(requests[0].body).text.format.type, "json_schema");
+    const continuation = JSON.parse(requests[1].body).input;
+    assert.ok(continuation.some((item) => item.type === "function_call_output" && item.call_id === "call-1"));
+    const cacheText = await fs.readFile(path.join(temporaryRoot, `${first.requestHash}.json`), "utf8");
+    assert.doesNotMatch(cacheText, /super-secret-openai-test-key/);
+    assert.match(requests[0].headers.authorization, /super-secret-openai-test-key/);
+  } finally {
+    await fs.rm(temporaryRoot, { recursive: true, force: true });
+  }
+});
+
 test("live LLM mode fails clearly when provider configuration is absent", () => {
   assert.throws(() => llmConfigurationFromEnvironment({}), /LLM_API_URL, LLM_API_KEY, LLM_MODEL/);
+  const openai = llmConfigurationFromEnvironment({ OPENAI_API_KEY: "test-key" });
+  assert.equal(openai.apiUrl, "https://api.openai.com/v1/responses");
+  assert.equal(openai.modelId, "gpt-5.6-luna");
+  assert.equal(openai.protocol, "responses");
+  assert.equal(openai.reasoningEffort, "low");
   assert.equal(typeof createRecordedFixturePlanner(), "function");
+});
+
+test("run-log redaction preserves usage counts while removing credentials", () => {
+  assert.deepEqual(redact({
+    apiKey: "secret-key",
+    authorization: "Bearer secret-key",
+    usage: { inputTokens: 10, outputTokens: 5, totalTokens: 15 },
+  }), {
+    apiKey: "[REDACTED]",
+    authorization: "[REDACTED]",
+    usage: { inputTokens: 10, outputTokens: 5, totalTokens: 15 },
+  });
 });
