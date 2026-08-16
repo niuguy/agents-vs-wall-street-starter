@@ -353,7 +353,7 @@ This checkpoint changes the authoritative ordering of the runtime. It is complet
 
 ```bash
 npm test -- llm-planner plan-first unseen-company required-llm
-npm run forecast -- --planner=llm --require-llm-plans --fixture --as-of=2026-08-16T17:15:00+01:00
+npm run forecast -- --planner=recorded --require-llm-plans --fixture --as-of=2026-08-16T17:15:00+01:00
 npm run check:forecasts
 ```
 
@@ -461,7 +461,8 @@ Do not commit the generated forecast workbooks.
 
 ```bash
 npm test
-npm run forecast -- --fixture --as-of 2026-08-16T17:15:00+01:00
+npm run forecast:llm -- --as-of=2026-08-16T17:15:00+01:00
+npm run check:llm-run
 npm run replay:event -- --fixture guidance-update
 npm run check:forecasts
 ```
@@ -515,7 +516,7 @@ Record this commit hash in `entry.json` only after the commit exists.
 
 - Freeze the architecture HTML and intended final commit.
 - Confirm credentials, API limits, available disk space, system clock, and network fallback.
-- Confirm `entry.json` references the intended repository, commit, and `npm run forecast` command.
+- Confirm `entry.json` references the intended repository, commit, exact configured model, and required LLM forecast command.
 - Keep a tested prior valid submission available until the new staged run passes.
 
 ### Final validation gate
@@ -524,7 +525,8 @@ From the declared commit:
 
 ```bash
 set -o pipefail
-npm run forecast 2>&1 | tee "logs/final-$(date +%Y%m%d-%H%M%S).log"
+npm run forecast:llm -- --as-of=2026-08-16T17:15:00+01:00 2>&1 | tee "logs/final-$(date +%Y%m%d-%H%M%S).log"
+npm run check:llm-run
 npm run check:submission
 git rev-parse HEAD
 ```

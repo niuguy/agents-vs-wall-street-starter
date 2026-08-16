@@ -12,7 +12,15 @@ npm test
 npm run lint
 ```
 
-No API key is required for the deterministic fixture run. Do not put secrets in `entry.json`, command arguments or source files.
+No API key is required for the deterministic or recorded-response test runs. Required LLM mode needs an OpenAI-compatible chat-completions endpoint:
+
+```bash
+export LLM_API_URL="https://your-provider.example/v1/chat/completions"
+export LLM_API_KEY="..."
+export LLM_MODEL="your-exact-model-id"
+```
+
+Optionally set `LLM_CACHE_DIR`; it defaults to ignored `research/model-cache/`. Do not put secrets in `entry.json`, command arguments, source files, model prompts or cached responses.
 
 ## Private entry setup
 
@@ -30,21 +38,33 @@ The implemented technical values are:
 
 - Build style: `hybrid`
 - Harness/framework: bounded typed company-analysis agent plus deterministic Node.js pipeline
-- Primary model: `deterministic-fallback` for the final fixture run
+- Primary model: use the exact `LLM_MODEL` value from the accepted live manifest; list deterministic recipes separately as the calculator/fallback
 - Languages/frameworks: JavaScript ESM, Node.js, SheetJS; Python only for the supplied starter tests
 - Human input during final run: invoke the command and manually upload the four validated workbooks
 - Repository: `https://github.com/niuguy/agents-vs-wall-street-starter`
 
 Use `git rev-parse HEAD` for the final commit after the last implementation commit.
 
-## Final run
+## Final LLM-planned run
 
 Start the run from the intended clean commit at or after the declared cutoff:
 
 ```bash
-npm run forecast -- --fixture --as-of=2026-08-16T17:15:00+01:00
+npm run forecast:llm -- --as-of=2026-08-16T17:15:00+01:00
+npm run check:llm-run
 npm run check:forecasts
 ```
+
+`forecast:llm` enables `--planner=llm --require-llm-plans`. Publication stops unless all 12 plans came from the configured model, passed validation before calculation, and recorded `ACCEPTED`/`FINISH`. `check:llm-run` rejects deterministic and recorded-fixture model identifiers.
+
+Before spending live tokens, rehearse the same strict boundary offline:
+
+```bash
+npm run forecast -- --planner=recorded --require-llm-plans --fixture --as-of=2026-08-16T17:15:00+01:00
+npm run check:forecasts
+```
+
+This recorded mode validates ordering and failure behavior but does not qualify as a live LLM final run.
 
 Success prints 12 finite forecasts, a `PASS final forecast run` line and a timestamped manifest path. It creates exactly:
 
@@ -73,7 +93,7 @@ The additional fixtures `irrelevant-news` and `ambiguous-rumor` demonstrate cite
 - If a source or company stage fails, the pipeline exits non-zero before publication. An existing valid four-file submission remains intact.
 - If the live freshness provider is unavailable, the result must explicitly report frozen-corpus fallback; never describe it as live-fresh.
 - If `check:forecasts` fails, preserve the error output and timestamped failure log, remove no source data, and rerun only after correcting the cause.
-- If a planner fails or emits malformed output, verify the manifest records `DETERMINISTIC_FALLBACK` or `ABSTAIN`; never hand-edit a forecast into the workbook.
+- If a planner fails or emits malformed output, ordinary LLM mode records `DETERMINISTIC_FALLBACK`. Required LLM mode exits non-zero and preserves the previous submission. Never hand-edit a forecast into the workbook.
 
 ## Manual upload
 

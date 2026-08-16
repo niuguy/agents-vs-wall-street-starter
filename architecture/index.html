@@ -40,24 +40,24 @@
 <main>
   <p class="eyebrow">Agents vs Wall Street · implemented system</p>
   <h1>Forecast Agent</h1>
-  <p class="lede">A reproducible, evidence-first financial forecasting pipeline: a bounded analyst selects and binds cited inputs, while deterministic recipes, backtests and validation—not model prose—control the numbers written to four workbooks.</p>
+  <p class="lede">A reproducible, evidence-first financial forecasting pipeline: a bounded LLM analyst creates cited plans before calculation, while deterministic recipes, backtests and validation—not model prose—control the numbers written to four workbooks.</p>
 
   <div class="grid">
     <div class="card"><span class="stat">1,139</span><strong>frozen source documents</strong><p>Filings, call transcripts and presentation slides, indexed with dates and event metadata.</p></div>
     <div class="card"><span class="stat">12</span><strong>typed forecasts</strong><p>Three metrics for each of Home Depot, Analog Devices, Hays and Deere.</p></div>
-    <div class="card"><span class="stat">&lt;2 sec</span><strong>fixture final run</strong><p>Far inside the 45-minute operating window; the formal requirement is under 30 minutes.</p></div>
-    <div class="card"><span class="stat">77</span><strong>automated checks</strong><p>72 Node tests plus 5 supplied Python starter tests at the documented clear-run checkpoint.</p></div>
+    <div class="card"><span class="stat">&lt;2 sec</span><strong>strict recorded rehearsal</strong><p>Plan-first boundary and workbook path are far inside the 45-minute window; live-provider timing remains separately gated.</p></div>
+    <div class="card"><span class="stat">84</span><strong>automated checks</strong><p>79 Node tests plus 5 supplied Python starter tests at the documented strict-mode checkpoint.</p></div>
   </div>
 
   <h2>System path</h2>
   <div class="flow" aria-label="Forecast pipeline">
     <div>Typed corpus<br><span class="small">inventory + cutoff</span></div>
     <div>Event retrieval<br><span class="small">authority + diversity</span></div>
-    <div>Bounded analyst<br><span class="small">plan + cited bindings</span></div>
+    <div>Bounded LLM analyst<br><span class="small">plan first + cited bindings</span></div>
     <div class="boundary">Recipe boundary<br><span class="small">deterministic arithmetic</span></div>
     <div>Gates + workbooks<br><span class="small">atomic publication</span></div>
   </div>
-  <p>The inventory assigns every document a company, publication date, type, reporting period, event key, authority rank and source path. Retrieval builds a compact company event bundle before the declared <code>asOf</code> cutoff. Structured extraction preserves metric, period, unit, accounting basis and a resolvable locator. Historical labels follow the same definitions and are isolated by result date for walk-forward backtesting.</p>
+  <p>The inventory assigns every document a company, publication date, type, reporting period, event key, authority rank and source path. Retrieval builds a compact company event bundle before the declared <code>asOf</code> cutoff. Structured extraction preserves metric, period, unit, accounting basis and a resolvable locator. Historical labels follow the same definitions and are isolated by result date for walk-forward backtesting. Typed company and target specifications then enter planning; no point estimate exists yet.</p>
 
   <h2>The bounded company analyst</h2>
   <p>One reusable loop serves all companies. Company-specific metric definitions and measured adjustments are configuration—not four unrelated agents. It can only invoke these typed tools:</p>
@@ -68,10 +68,10 @@
     <li>Emit a typed <code>ForecastPlan</code> with assumptions, conflicts, missing inputs, sensitivities, confidence and trace.</li>
     <li>Accept only schema-valid, cited plans for the assigned company and metric. Iterations, tool calls, wall time and estimated model tokens are bounded.</li>
   </ol>
-  <p>If a planner is unavailable, times out, exceeds budget or emits a malformed plan, the run records <code>DETERMINISTIC_FALLBACK</code>. If fallback is disabled, it records <code>ABSTAIN</code>; it never silently invents an input. The competition run intentionally uses the predeclared deterministic fallback, so it needs no network or API secret.</p>
+  <p>The runtime has three explicit modes. Deterministic mode creates a backtested fallback plan before calculation. LLM mode uses an OpenAI-compatible provider adapter and may fall back after a recorded failure. Required LLM mode stops before publication unless all 12 plans are <code>ACCEPTED</code> with <code>FINISH</code> decisions. Timeouts, tool calls, repair attempts, wall time and reported tokens are bounded; it never silently invents an input.</p>
 
   <h2>Deterministic forecast boundary</h2>
-  <p>The agent cannot make a workbook value authoritative. It may select from a versioned library, including previous actual, seasonal trend, guidance midpoint/point, sequential basis-point change, in-period cadence, revenue-margin bridge, EPS bridge, H1-plus-H2 and segment-to-enterprise reconciliation. Every recipe declares required inputs, identity, formula version and sensitivity directions. The engine rejects missing, non-finite and invalid denominator inputs and applies explicit output-unit rounding.</p>
+  <p>The agent cannot make a workbook value authoritative. It selects from a versioned library, including previous actual, seasonal trend, guidance midpoint/point, sequential basis-point change, in-period cadence, revenue-margin bridge, EPS bridge, H1-plus-H2 and segment-to-enterprise reconciliation. Every recipe declares required inputs, identity, formula version and sensitivity directions. Only after plan validation does the engine evaluate the recipe. It rejects missing, non-finite and invalid denominator inputs and applies explicit output-unit rounding.</p>
   <p>Walk-forward backtests use only information released before each held-out result. Candidate methods need at least two comparable observations and must beat previous actual on matched periods. The selected 12-metric portfolio scored <strong>0.657</strong> on the local proxy versus <strong>0.986</strong> for previous actual; this is an internal proxy, not the hidden competition score.</p>
 
   <h2>Evidence, bias and consistency gates</h2>
@@ -103,7 +103,8 @@
   <p>Each final run logs the Git commit, cutoff, configuration/source hashes, model and prompt versions, company evidence decisions, forecast plans, agent decisions/tool calls, dependency graph, deterministic inputs and traces, validation results, immutable forecast version, revision history, runtime and output hashes. Secret-like fields are recursively redacted. Generated research and logs are local artifacts; generated workbooks are deliberately not committed.</p>
   <pre><code>npm ci
 npm test
-npm run forecast -- --fixture --as-of=2026-08-16T17:15:00+01:00
+npm run forecast:llm -- --as-of=2026-08-16T17:15:00+01:00
+npm run check:llm-run
 npm run replay:event -- --fixture guidance-update
 npm run check:forecasts</code></pre>
   <p class="ok">Expected result: four verified workbooks in <code>submission/</code>, a timestamped manifest in <code>logs/</code>, and research artifacts under <code>research/</code>.</p>
@@ -118,7 +119,8 @@ npm run check:forecasts</code></pre>
 
   <h2>Known weaknesses and next work</h2>
   <ul>
-    <li>The live provider is an interface with tested outage/update behavior; the submitted fixture run uses the frozen corpus and does not configure a production market-data feed.</li>
+    <li>The LLM adapter requires an operator-configured OpenAI-compatible endpoint, key and model. Recorded-response tests prove the boundary offline, but they are not evidence that a particular live provider passed.</li>
+    <li>The live market-data provider remains an interface with tested outage/update behavior; the frozen corpus is still the submission data source unless a production feed is configured.</li>
     <li>Historical samples are small. Backtest improvements can be noisy, and the local relative-error proxy is not the hidden judging score.</li>
     <li>Some company adjustments remain configured applications of generic recipes. Hundreds-company production use would need monitored taxonomy expansion and analyst review queues for persistent ambiguities.</li>
     <li>The synthetic set is deliberately small and adversarial, not a source of ground truth. Context-position, context-size and distractor stress tests from the “context rot” research are deferred optimization.</li>
@@ -126,7 +128,7 @@ npm run check:forecasts</code></pre>
   </ul>
 
   <h2>Operating envelope</h2>
-  <p>Runtime is comfortably below the 45-minute challenge window, and the run is network-independent. The final command is <code>npm run forecast -- --fixture --as-of=2026-08-16T17:15:00+01:00</code>. The exact final commit is captured automatically in the timestamped run manifest and should be copied into private <code>entry.json</code>. See <code>RUNBOOK.md</code> in the repository for recovery and upload instructions.</p>
+  <p>The strict recorded-response rehearsal is comfortably below the 45-minute window. A genuinely LLM-planned final run uses <code>npm run forecast:llm -- --as-of=2026-08-16T17:15:00+01:00</code> and must pass <code>npm run check:llm-run</code>; its duration and model ID must come from that live manifest. The exact final commit is captured automatically and should be copied into private <code>entry.json</code>. See <code>RUNBOOK.md</code> for configuration, recovery and upload instructions.</p>
 </main>
 </body>
 </html>

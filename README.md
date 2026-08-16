@@ -59,17 +59,18 @@ Run `npm install` and `npm run setup:entry` once. Complete the private `entry.js
 
 ## Implemented forecast pipeline
 
-The repository now contains a complete offline fixture pipeline: typed inventory and event retrieval, structured cited evidence, leakage-safe walk-forward backtests, a bounded reusable company-analysis agent, deterministic financial recipes, freshness/bias/consistency gates, immutable forecast versions and event revisions, and atomic template-preserving workbook publication.
+The repository now contains a plan-first pipeline: typed inventory and event retrieval, structured cited evidence, leakage-safe walk-forward backtests, a bounded reusable LLM company-analysis agent, deterministic financial recipes, freshness/bias/consistency gates, immutable forecast versions and event revisions, and atomic template-preserving workbook publication.
 
 ```bash
 npm ci
 npm test
-npm run forecast -- --fixture --as-of=2026-08-16T17:15:00+01:00
+npm run forecast:llm -- --as-of=2026-08-16T17:15:00+01:00
+npm run check:llm-run
 npm run replay:event -- --fixture guidance-update
 npm run check:forecasts
 ```
 
-The final forecast command needs no API key or network access. It records plans, fallback decisions, source/output hashes, calculations, validation results and runtime in a timestamped ignored log. Read [RUNBOOK.md](RUNBOOK.md) for private entry setup, recovery and upload instructions, and open [architecture/index.html](architecture/index.html) for the implemented design.
+Required LLM mode needs `LLM_API_URL`, `LLM_API_KEY` and `LLM_MODEL`. An offline recorded-response mode exercises the strict boundary without qualifying as a live LLM run. Every run records plans, decisions, model metadata, source/output hashes, calculations, validation results and runtime in a timestamped ignored log. Read [RUNBOOK.md](RUNBOOK.md) for configuration, private entry setup, recovery and upload instructions, and open [architecture/index.html](architecture/index.html) for the implemented design.
 
 ## Optional document-search helper
 
