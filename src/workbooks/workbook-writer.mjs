@@ -55,16 +55,16 @@ function readWorkbook(filePath) {
 function expectedForecasts(company, forecastBundle) {
   const byMetric = new Map(forecastBundle.forecasts.map((forecast) => [forecast.metricId, forecast]));
   return company.metrics.map((metric) => {
-    const definition = getMetricDefinition(company.ticker, metric.label);
-    const forecast = byMetric.get(definition.id);
-    if (!forecast) throw new Error(`Missing forecast ${definition.id}`);
+    const metricId = metric.metricId ?? getMetricDefinition(company.ticker, metric.label).id;
+    const forecast = byMetric.get(metricId);
+    if (!forecast) throw new Error(`Missing forecast ${metricId}`);
     if (
       forecast.ticker !== company.ticker ||
       forecast.period !== company.period ||
       forecast.unit !== metric.units ||
       !Number.isFinite(forecast.pointEstimate)
     ) {
-      throw new Error(`Forecast ${definition.id} does not match workbook configuration`);
+      throw new Error(`Forecast ${metricId} does not match workbook configuration`);
     }
     return forecast;
   });

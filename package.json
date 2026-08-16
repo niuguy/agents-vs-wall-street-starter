@@ -20,6 +20,8 @@
     "generate:workbooks": "npm run forecast:models && node scripts/generate-workbooks.mjs",
     "forecast": "node src/run.mjs",
     "forecast:llm": "node src/run.mjs --planner=llm --require-llm-plans",
+    "fixture:synthetic-company": "node scripts/run-synthetic-company-fixture.mjs",
+    "fixture:synthetic-company:live": "node scripts/run-synthetic-company-fixture.mjs --live",
     "check:llm-run": "node scripts/check-llm-run.mjs",
     "synthetic:generate": "node scripts/generate-synthetic.mjs",
     "evaluate:augmentation": "node scripts/evaluate-augmentation.mjs",

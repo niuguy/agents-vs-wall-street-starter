@@ -1,0 +1,352 @@
+{
+  "fixtureVersion": "synthetic-company-v1",
+  "asOf": "2026-08-15T12:00:00.000Z",
+  "modelVersion": "synthetic-company-model-v1",
+  "company": {
+    "company": "Nova Systems",
+    "ticker": "NOVA",
+    "period": "FY2027",
+    "outputFile": "NOVA-FY2027.xlsx",
+    "metrics": [
+      {
+        "label": "Revenue",
+        "units": "USDm",
+        "metricId": "NOVA.revenue"
+      },
+      {
+        "label": "Operating profit",
+        "units": "USDm",
+        "metricId": "NOVA.operating_profit"
+      },
+      {
+        "label": "Diluted EPS",
+        "units": "USD / share",
+        "metricId": "NOVA.diluted_eps"
+      }
+    ]
+  },
+  "evidence": [
+    {
+      "id": "nova-revenue-guidance",
+      "documentId": "nova-fy2027-outlook",
+      "ticker": "NOVA",
+      "metricId": "NOVA.revenue",
+      "period": "FY2027",
+      "value": 310,
+      "rangeLow": 300,
+      "rangeHigh": 320,
+      "unit": "USDm",
+      "accountingBasis": "GAAP",
+      "evidenceType": "MANAGEMENT_GUIDANCE",
+      "qualifier": "MIDPOINT",
+      "publishedAt": "2026-08-14",
+      "sourceLocator": "fixture://nova/fy2027-outlook#revenue",
+      "confidence": 0.95
+    },
+    {
+      "id": "nova-margin-guidance",
+      "documentId": "nova-fy2027-outlook",
+      "ticker": "NOVA",
+      "metricId": "NOVA.operating_margin",
+      "period": "FY2027",
+      "value": 12,
+      "unit": "%",
+      "accountingBasis": "GAAP",
+      "evidenceType": "MANAGEMENT_GUIDANCE",
+      "qualifier": "POINT",
+      "publishedAt": "2026-08-14",
+      "sourceLocator": "fixture://nova/fy2027-outlook#operating-margin",
+      "confidence": 0.9
+    },
+    {
+      "id": "nova-pretax-guidance",
+      "documentId": "nova-fy2027-outlook",
+      "ticker": "NOVA",
+      "metricId": "NOVA.pretax_profit",
+      "period": "FY2027",
+      "value": 40,
+      "unit": "USDm",
+      "accountingBasis": "GAAP",
+      "evidenceType": "MANAGEMENT_GUIDANCE",
+      "qualifier": "POINT",
+      "publishedAt": "2026-08-14",
+      "sourceLocator": "fixture://nova/fy2027-outlook#pretax-profit",
+      "confidence": 0.9
+    },
+    {
+      "id": "nova-tax-guidance",
+      "documentId": "nova-fy2027-outlook",
+      "ticker": "NOVA",
+      "metricId": "NOVA.tax_rate",
+      "period": "FY2027",
+      "value": 25,
+      "unit": "%",
+      "accountingBasis": "GAAP",
+      "evidenceType": "MANAGEMENT_GUIDANCE",
+      "qualifier": "POINT",
+      "publishedAt": "2026-08-14",
+      "sourceLocator": "fixture://nova/fy2027-outlook#tax-rate",
+      "confidence": 0.85
+    },
+    {
+      "id": "nova-shares-guidance",
+      "documentId": "nova-fy2027-outlook",
+      "ticker": "NOVA",
+      "metricId": "NOVA.diluted_shares",
+      "period": "FY2027",
+      "value": 10,
+      "unit": "million shares",
+      "accountingBasis": "GAAP",
+      "evidenceType": "MANAGEMENT_GUIDANCE",
+      "qualifier": "POINT",
+      "publishedAt": "2026-08-14",
+      "sourceLocator": "fixture://nova/fy2027-outlook#diluted-shares",
+      "confidence": 0.85
+    }
+  ],
+  "targets": [
+    {
+      "targetSpec": {
+        "id": "NOVA:FY2027:NOVA.revenue",
+        "ticker": "NOVA",
+        "period": "FY2027",
+        "metricId": "NOVA.revenue",
+        "label": "Revenue",
+        "unit": "USDm",
+        "accountingBasis": "GAAP",
+        "outputFile": "NOVA-FY2027.xlsx",
+        "workbookCell": "C7",
+        "allowedRecipeIds": ["guidance-midpoint"]
+      },
+      "backtestRecommendation": {
+        "selectedMethodId": "GUIDANCE_MIDPOINT",
+        "selectedRecipeId": "guidance-midpoint",
+        "observations": 0,
+        "reason": "Synthetic cold-start fixture uses explicit management guidance."
+      },
+      "fallbackPlanDraft": {
+        "recipeId": "guidance-midpoint",
+        "inputBindings": {
+          "rangeLow": { "value": 300, "evidenceIds": ["nova-revenue-guidance"] },
+          "rangeHigh": { "value": 320, "evidenceIds": ["nova-revenue-guidance"] },
+          "outputDigits": { "value": 0, "evidenceIds": [] }
+        },
+        "evidenceIds": ["nova-revenue-guidance"],
+        "assumptions": [
+          {
+            "id": "nova-revenue-assumption",
+            "statement": "Revenue lands at the midpoint of management guidance.",
+            "confidence": 0.85
+          }
+        ],
+        "sensitivities": [{ "name": "revenue guidance range", "direction": "TWO_SIDED" }],
+        "confidence": 0.85
+      },
+      "forecastMetadata": {
+        "methodId": "GUIDANCE_MIDPOINT",
+        "tracePrefix": ["Management guided FY2027 revenue to 300–320 USDm."],
+        "explicitInterval": { "low": 300, "high": 320 },
+        "absoluteErrors": [],
+        "selectionReason": "Explicit current guidance is the strongest cold-start anchor.",
+        "sensitivityName": "revenue guidance range",
+        "counterargument": "Customer timing could place revenue away from the midpoint.",
+        "assumption": {
+          "id": "nova-revenue-assumption",
+          "ticker": "NOVA",
+          "metricId": "NOVA.revenue",
+          "asOf": "2026-08-15T12:00:00.000Z",
+          "statement": "Revenue lands at the midpoint of management guidance.",
+          "rationale": "Synthetic fixture midpoint policy.",
+          "sourceEvidenceIds": ["nova-revenue-guidance"],
+          "confidence": 0.85
+        }
+      }
+    },
+    {
+      "targetSpec": {
+        "id": "NOVA:FY2027:NOVA.operating_profit",
+        "ticker": "NOVA",
+        "period": "FY2027",
+        "metricId": "NOVA.operating_profit",
+        "label": "Operating profit",
+        "unit": "USDm",
+        "accountingBasis": "GAAP",
+        "outputFile": "NOVA-FY2027.xlsx",
+        "workbookCell": "C8",
+        "allowedRecipeIds": ["revenue-margin-bridge"]
+      },
+      "backtestRecommendation": {
+        "selectedMethodId": "FINANCIAL_IDENTITY",
+        "selectedRecipeId": "revenue-margin-bridge",
+        "observations": 0,
+        "reason": "Synthetic cold-start fixture uses a revenue-to-margin identity."
+      },
+      "fallbackPlanDraft": {
+        "recipeId": "revenue-margin-bridge",
+        "inputBindings": {
+          "revenue": { "value": 310, "evidenceIds": ["nova-revenue-guidance"] },
+          "marginPercent": { "value": 12, "evidenceIds": ["nova-margin-guidance"] },
+          "outputDigits": { "value": 0, "evidenceIds": [] }
+        },
+        "evidenceIds": ["nova-revenue-guidance", "nova-margin-guidance"],
+        "assumptions": [
+          {
+            "id": "nova-profit-assumption",
+            "statement": "The guided operating margin converts on midpoint revenue.",
+            "confidence": 0.8
+          }
+        ],
+        "sensitivities": [{ "name": "revenue and operating margin", "direction": "TWO_SIDED" }],
+        "confidence": 0.8
+      },
+      "forecastMetadata": {
+        "methodId": "FINANCIAL_IDENTITY",
+        "tracePrefix": ["Operating profit is derived from cited revenue and margin guidance."],
+        "explicitInterval": null,
+        "absoluteErrors": [4],
+        "selectionReason": "A deterministic revenue-margin identity avoids an unsupported direct estimate.",
+        "sensitivityName": "revenue and operating margin",
+        "counterargument": "Mix and execution could prevent the guided margin from converting.",
+        "assumption": {
+          "id": "nova-profit-assumption",
+          "ticker": "NOVA",
+          "metricId": "NOVA.operating_profit",
+          "asOf": "2026-08-15T12:00:00.000Z",
+          "statement": "The guided operating margin converts on midpoint revenue.",
+          "rationale": "Synthetic fixture financial identity.",
+          "sourceEvidenceIds": ["nova-revenue-guidance", "nova-margin-guidance"],
+          "confidence": 0.8
+        }
+      }
+    },
+    {
+      "targetSpec": {
+        "id": "NOVA:FY2027:NOVA.diluted_eps",
+        "ticker": "NOVA",
+        "period": "FY2027",
+        "metricId": "NOVA.diluted_eps",
+        "label": "Diluted EPS",
+        "unit": "USD / share",
+        "accountingBasis": "GAAP",
+        "outputFile": "NOVA-FY2027.xlsx",
+        "workbookCell": "C9",
+        "allowedRecipeIds": ["eps-bridge"]
+      },
+      "backtestRecommendation": {
+        "selectedMethodId": "FINANCIAL_IDENTITY",
+        "selectedRecipeId": "eps-bridge",
+        "observations": 0,
+        "reason": "Synthetic cold-start fixture uses a profit-tax-shares identity."
+      },
+      "fallbackPlanDraft": {
+        "recipeId": "eps-bridge",
+        "inputBindings": {
+          "preTaxProfit": { "value": 40, "evidenceIds": ["nova-pretax-guidance"] },
+          "taxRatePercent": { "value": 25, "evidenceIds": ["nova-tax-guidance"] },
+          "dilutedShares": { "value": 10, "evidenceIds": ["nova-shares-guidance"] },
+          "outputDigits": { "value": 2, "evidenceIds": [] }
+        },
+        "evidenceIds": ["nova-pretax-guidance", "nova-tax-guidance", "nova-shares-guidance"],
+        "assumptions": [
+          {
+            "id": "nova-eps-assumption",
+            "statement": "Guided pretax profit converts at the guided tax rate over diluted shares.",
+            "confidence": 0.78
+          }
+        ],
+        "sensitivities": [{ "name": "pretax profit, tax, and diluted shares", "direction": "TWO_SIDED" }],
+        "confidence": 0.78
+      },
+      "forecastMetadata": {
+        "methodId": "FINANCIAL_IDENTITY",
+        "tracePrefix": ["Diluted EPS is derived from cited pretax profit, tax, and share guidance."],
+        "explicitInterval": null,
+        "absoluteErrors": [0.2],
+        "selectionReason": "A deterministic EPS identity preserves units and denominator logic.",
+        "sensitivityName": "pretax profit, tax, and diluted shares",
+        "counterargument": "The effective tax rate or diluted share count could move before year end.",
+        "assumption": {
+          "id": "nova-eps-assumption",
+          "ticker": "NOVA",
+          "metricId": "NOVA.diluted_eps",
+          "asOf": "2026-08-15T12:00:00.000Z",
+          "statement": "Guided pretax profit converts at the guided tax rate over diluted shares.",
+          "rationale": "Synthetic fixture EPS identity.",
+          "sourceEvidenceIds": ["nova-pretax-guidance", "nova-tax-guidance", "nova-shares-guidance"],
+          "confidence": 0.78
+        }
+      }
+    }
+  ],
+  "recordedPlans": [
+    {
+      "metricId": "NOVA.revenue",
+      "recipeId": "guidance-midpoint",
+      "inputBindings": [
+        { "name": "rangeLow", "value": 300, "evidenceIds": ["nova-revenue-guidance"] },
+        { "name": "rangeHigh", "value": 320, "evidenceIds": ["nova-revenue-guidance"] },
+        { "name": "outputDigits", "value": 0, "evidenceIds": [] }
+      ],
+      "assumptions": [
+        {
+          "statement": "Revenue lands at the midpoint of management guidance.",
+          "rationale": "The guidance range is the strongest current anchor.",
+          "confidence": 0.85
+        }
+      ],
+      "sensitivities": [{ "name": "revenue guidance range", "direction": "TWO_SIDED" }],
+      "missingInputs": [],
+      "conflicts": [],
+      "confidence": 0.85,
+      "decisionTrace": [{ "step": "SELECT_RECIPE", "reason": "Use cited management range midpoint." }]
+    },
+    {
+      "metricId": "NOVA.operating_profit",
+      "recipeId": "revenue-margin-bridge",
+      "inputBindings": [
+        { "name": "revenue", "value": 310, "evidenceIds": ["nova-revenue-guidance"] },
+        { "name": "marginPercent", "value": 12, "evidenceIds": ["nova-margin-guidance"] },
+        { "name": "outputDigits", "value": 0, "evidenceIds": [] }
+      ],
+      "assumptions": [
+        {
+          "statement": "The guided operating margin converts on midpoint revenue.",
+          "rationale": "This is a deterministic financial identity.",
+          "confidence": 0.8
+        }
+      ],
+      "sensitivities": [{ "name": "revenue and operating margin", "direction": "TWO_SIDED" }],
+      "missingInputs": [],
+      "conflicts": [],
+      "confidence": 0.8,
+      "decisionTrace": [{ "step": "SELECT_RECIPE", "reason": "Bind cited revenue and operating margin." }]
+    },
+    {
+      "metricId": "NOVA.diluted_eps",
+      "recipeId": "eps-bridge",
+      "inputBindings": [
+        { "name": "preTaxProfit", "value": 40, "evidenceIds": ["nova-pretax-guidance"] },
+        { "name": "taxRatePercent", "value": 25, "evidenceIds": ["nova-tax-guidance"] },
+        { "name": "dilutedShares", "value": 10, "evidenceIds": ["nova-shares-guidance"] },
+        { "name": "outputDigits", "value": 2, "evidenceIds": [] }
+      ],
+      "assumptions": [
+        {
+          "statement": "Guided pretax profit converts at the guided tax rate over diluted shares.",
+          "rationale": "This is a deterministic EPS identity.",
+          "confidence": 0.78
+        }
+      ],
+      "sensitivities": [{ "name": "pretax profit, tax, and diluted shares", "direction": "TWO_SIDED" }],
+      "missingInputs": [],
+      "conflicts": [],
+      "confidence": 0.78,
+      "decisionTrace": [{ "step": "SELECT_RECIPE", "reason": "Bind cited pretax profit, tax, and shares." }]
+    }
+  ],
+  "expectedForecasts": {
+    "NOVA.revenue": 310,
+    "NOVA.operating_profit": 37,
+    "NOVA.diluted_eps": 3
+  }
+}

@@ -64,6 +64,14 @@ npm run check:forecasts
 
 This recorded mode validates ordering and failure behavior but does not qualify as a live LLM final run.
 
+An isolated NOVA fixture tests an unseen company from structured cited data through the OpenAI-shaped planning boundary, plan validation, deterministic recipes, forecast versioning and workbook publication without changing the four-company submission configuration:
+
+```bash
+npm run fixture:synthetic-company
+```
+
+The normal fixture uses a recorded Responses API payload so it remains deterministic and network-independent. To exercise the same fixture with the environment's real `OPENAI_API_KEY`, run `npm run fixture:synthetic-company:live`. Both commands write only ignored artifacts under `research/synthetic-company-*`.
+
 Success prints 12 finite forecasts, a `PASS final forecast run` line and a timestamped manifest path. It creates exactly:
 
 ```text

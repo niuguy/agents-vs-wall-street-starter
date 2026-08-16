@@ -72,6 +72,8 @@ npm run check:forecasts
 
 Required LLM mode reads `OPENAI_API_KEY` and uses the OpenAI Responses API. It defaults to `gpt-5.6-luna` with low reasoning; `OPENAI_MODEL`, `OPENAI_REASONING_EFFORT`, `OPENAI_BASE_URL` and `OPENAI_MAX_OUTPUT_TOKENS` are optional overrides. The legacy provider-compatible `LLM_API_URL`, `LLM_API_KEY` and `LLM_MODEL` configuration remains supported. An offline recorded-response mode exercises the strict boundary without qualifying as a live LLM run. Every run records plans, decisions, model metadata, source/output hashes, calculations, validation results and runtime in a timestamped ignored log. Read [RUNBOOK.md](RUNBOOK.md) for configuration, private entry setup, recovery and upload instructions, and open [architecture/index.html](architecture/index.html) for the implemented design.
 
+To test the plan-first path on an isolated unseen company without altering the four challenge companies, run `npm run fixture:synthetic-company`. Add `:live` to use the real OpenAI API: `npm run fixture:synthetic-company:live`.
+
 ## Optional document-search helper
 
 [`starter/search.py`](starter/search.py) is a small, dependency-free example of searching the supplied Markdown corpus and producing a cited research note. It does not make forecasts or edit a workbook.
