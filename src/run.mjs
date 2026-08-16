@@ -4,8 +4,13 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
-import { buildForecastPlans } from "./agents/company-analysis-agent.mjs";
 import { writeAgentArtifacts } from "./agents/agent-report.mjs";
+import { createLlmPlanner, llmConfigurationFromEnvironment } from "./agents/llm-planner.mjs";
+import {
+  buildDeterministicPlanFirstForecasts,
+  buildLlmPlanFirstForecasts,
+} from "./agents/plan-first-agent.mjs";
+import { createRecordedFixturePlanner } from "./agents/recorded-planner.mjs";
 import { runBaselineBacktests, summarizeBacktests } from "./backtesting/baselines.mjs";
 import { buildHistoricalDataset } from "./backtesting/historical-labels.mjs";
 import { writeBacktestArtifacts } from "./backtesting/report.mjs";
@@ -15,8 +20,9 @@ import { buildEventBundle, loadChallengeCompanies } from "./data/event-bundle.mj
 import { assertContract } from "./domain/contracts.mjs";
 import { assertEvidenceBundle, extractEvidenceBundle } from "./evidence/extract-evidence.mjs";
 import { writeEvidenceArtifacts } from "./evidence/research-report.mjs";
-import { buildChallengeForecasts } from "./forecasting/forecast-models.mjs";
 import { writeForecastArtifacts } from "./forecasting/forecast-report.mjs";
+import { calculateForecastsFromPlans } from "./forecasting/plan-calculator.mjs";
+import { buildChallengeTargetBundle } from "./forecasting/forecast-targets.mjs";
 import { createForecastVersion } from "./forecasting/forecast-versions.mjs";
 import {
   runCandidateModelBacktests,
@@ -126,6 +132,12 @@ export async function runForecastPipeline({
   liveEventProvider = null,
   faultInjector = null,
   writeArtifacts = true,
+  plannerMode = "deterministic",
+  requireLlmPlans = false,
+  planner = null,
+  plannerModelId = null,
+  plannerLimits = undefined,
+  plannerDecisionCache = null,
 } = {}) {
   const startedAt = new Date().toISOString();
   const started = performance.now();
@@ -166,7 +178,7 @@ export async function runForecastPipeline({
   if (!(portfolio.meanProxyRelativeScore < portfolio.previousActualMeanProxyRelativeScore)) {
     throw new Error("Selected model portfolio did not improve on previous actual");
   }
-  const forecastBundle = buildChallengeForecasts({
+  const targetBundle = buildChallengeTargetBundle({
     companies,
     evidenceResults,
     dataset,
@@ -174,9 +186,36 @@ export async function runForecastPipeline({
     backtestRecords: [...baselineRecords, ...candidateRecords],
     asOf: normalizedAsOf,
   });
-  const planning = await buildForecastPlans({
-    bundle: forecastBundle,
-    evidenceResults,
+  let resolvedPlanner = planner;
+  let resolvedPlannerModelId = plannerModelId;
+  if (plannerMode === "recorded") {
+    resolvedPlannerModelId ??= "recorded-fixture-llm";
+    resolvedPlanner ??= createRecordedFixturePlanner({ modelId: resolvedPlannerModelId });
+  } else if (plannerMode === "llm" && !resolvedPlanner) {
+    const configuration = llmConfigurationFromEnvironment();
+    resolvedPlannerModelId ??= configuration.modelId;
+    resolvedPlanner = createLlmPlanner(configuration);
+  }
+  if (!["deterministic", "llm", "recorded"].includes(plannerMode)) {
+    throw new TypeError(`Unknown planner mode: ${plannerMode}`);
+  }
+  if (requireLlmPlans && plannerMode === "deterministic") {
+    throw new Error("--require-llm-plans requires --planner=llm or --planner=recorded");
+  }
+  const planning = plannerMode === "deterministic"
+    ? buildDeterministicPlanFirstForecasts({ targetBundle })
+    : await buildLlmPlanFirstForecasts({
+      targetBundle,
+      planner: resolvedPlanner,
+      plannerModelId: resolvedPlannerModelId,
+      requireLlmPlans,
+      allowDeterministicFallback: !requireLlmPlans,
+      limits: plannerLimits,
+      decisionCache: plannerDecisionCache,
+    });
+  const forecastBundle = calculateForecastsFromPlans({
+    targetBundle,
+    planning,
     asOf: normalizedAsOf,
   });
   const forecastVersion = createForecastVersion({
@@ -262,9 +301,16 @@ export async function runForecastPipeline({
     dependencyEdges: planning.dependencyEdges,
     eventRevisions: [],
     modelIdentifiers: Object.freeze([
-      Object.freeze({ role: "planner", modelId: "deterministic-fallback", promptVersion: "company-analysis-v1" }),
+      Object.freeze({
+        role: "planner",
+        modelId: planning.plannerModelId,
+        promptVersion: "company-plan-first-v1",
+        mode: planning.plannerMode,
+        required: requireLlmPlans,
+      }),
       Object.freeze({ role: "calculator", modelId: forecastBundle.modelVersion, formulaVersion: "forecast-recipes-v1" }),
     ]),
+    plannerRuns: planning.plannerRuns,
     calculations: forecastBundle.forecasts.map((forecast) => Object.freeze({
       forecastId: forecast.id,
       metricId: forecast.metricId,
@@ -285,6 +331,7 @@ export async function runForecastPipeline({
     forecastBundle,
     evidenceResults,
     planning,
+    targetBundle,
     forecastVersion,
     gates,
     files,
@@ -315,9 +362,17 @@ const isMain = process.argv[1] && import.meta.url === pathToFileURL(path.resolve
 if (isMain) {
   const repositoryRoot = DEFAULT_REPOSITORY_ROOT;
   const asOf = cliArgument("--as-of=") ?? new Date().toISOString();
+  const plannerMode = cliArgument("--planner=") ?? "deterministic";
+  const requireLlmPlans = process.argv.includes("--require-llm-plans");
   const logDirectory = path.join(repositoryRoot, "logs");
   try {
-    const result = await runForecastPipeline({ repositoryRoot, asOf, logDirectory });
+    const result = await runForecastPipeline({
+      repositoryRoot,
+      asOf,
+      logDirectory,
+      plannerMode,
+      requireLlmPlans,
+    });
     for (const forecast of result.forecastBundle.forecasts) {
       console.log(`${forecast.metricId}: ${forecast.pointEstimate} ${forecast.unit}`);
     }

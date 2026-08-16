@@ -19,7 +19,7 @@ export function buildDependencyEdges({ forecasts, plans }) {
     if (!forecast) throw new Error(`No forecast exists for plan metric ${plan.metricId}`);
     return [
       ...plan.evidenceIds.map((evidenceId) => ({ from: evidenceId, to: plan.id, type: "EVIDENCE_INPUT" })),
-      ...plan.assumptions.map((assumption) => ({ from: assumption.id, to: plan.id, type: "ASSUMPTION_INPUT" })),
+      ...plan.assumptions.filter((assumption) => assumption?.id).map((assumption) => ({ from: assumption.id, to: plan.id, type: "ASSUMPTION_INPUT" })),
       ...(plan.dependsOnMetricIds ?? []).map((metricId) => {
         const dependency = forecastByMetric.get(metricId);
         if (!dependency) throw new Error(`Plan ${plan.id} depends on unknown metric ${metricId}`);

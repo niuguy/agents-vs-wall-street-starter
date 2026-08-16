@@ -1,0 +1,105 @@
+import { listForecastRecipes } from "../../forecasting/recipe-engine.mjs";
+
+export const COMPANY_PLAN_SYSTEM_PROMPT = `You are a financial forecast planning agent. Produce plans, not final forecast numbers.
+
+For each assigned target:
+1. Select one allowed deterministic recipe.
+2. Bind every recipe input to cited evidence IDs. Configuration-only inputs such as outputDigits and transformMode may have no citation.
+3. Keep the assigned ticker, metric and period unchanged.
+4. State assumptions, sensitivities, missing inputs, conflicts and confidence.
+5. Prefer the leakage-safe backtest recommendation unless newer cited evidence justifies another recipe.
+6. Abstain by listing missingInputs when the evidence cannot support a valid recipe. Never invent evidence or values.
+
+Return one JSON object with a plans array. Each plan must contain metricId, recipeId, inputBindings, assumptions, sensitivities, missingInputs, conflicts, confidence and decisionTrace. Do not include prose outside JSON.`;
+
+function publicEvidence(item) {
+  return {
+    id: item.id,
+    metricId: item.metricId,
+    period: item.period,
+    value: item.value,
+    rangeLow: item.rangeLow,
+    rangeHigh: item.rangeHigh,
+    unit: item.unit,
+    accountingBasis: item.accountingBasis,
+    evidenceType: item.evidenceType,
+    qualifier: item.qualifier,
+    publishedAt: item.publishedAt,
+    sourceLocator: item.sourceLocator,
+  };
+}
+
+export function buildCompanyPlanPrompt({
+  companySpec,
+  targetContexts,
+  evidence,
+  asOf,
+  validationFeedback,
+}) {
+  return JSON.stringify({
+    task: "Create one cited ForecastPlan for every target before any forecast calculation",
+    asOf,
+    company: companySpec,
+    recipes: listForecastRecipes(),
+    targets: targetContexts.map((context) => ({
+      targetSpec: context.targetSpec,
+      backtestRecommendation: context.backtestRecommendation,
+      candidateBindings: context.fallbackPlanDraft.inputBindings,
+      candidateAssumption: context.fallbackPlanDraft.assumptions,
+      candidateSensitivity: context.fallbackPlanDraft.sensitivities,
+    })),
+    evidence: evidence.map(publicEvidence),
+    validationFeedback,
+  }, null, 2);
+}
+
+export const COMPANY_PLAN_TOOL_DEFINITIONS = Object.freeze([
+  {
+    type: "function",
+    function: {
+      name: "searchEvidence",
+      description: "Search the time-safe evidence bundle for a narrow term.",
+      parameters: {
+        type: "object",
+        properties: {
+          query: { type: "string" },
+          limit: { type: "integer", minimum: 1, maximum: 25 },
+        },
+        required: ["query"],
+        additionalProperties: false,
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "listForecastRecipes",
+      description: "List deterministic recipe metadata and required inputs.",
+      parameters: { type: "object", properties: {}, additionalProperties: false },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "evaluateRecipe",
+      description: "Evaluate a candidate recipe deterministically for validation only.",
+      parameters: {
+        type: "object",
+        properties: {
+          recipeId: { type: "string" },
+          inputs: { type: "object" },
+        },
+        required: ["recipeId", "inputs"],
+        additionalProperties: false,
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "getForecastDependencies",
+      description: "Inspect declared forecast dependencies.",
+      parameters: { type: "object", properties: {}, additionalProperties: false },
+    },
+  },
+]);

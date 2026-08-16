@@ -75,7 +75,16 @@ function normalizeProposal(raw, targetContext) {
   if (raw.period && raw.period !== target.period) return raw;
   const recipeId = raw.recipeId;
   const bindings = raw.inputBindings ?? {};
-  const evidenceIds = raw.evidenceIds ?? evidenceIdsFromBindings(bindings);
+  const evidenceIds = [...new Set([...(raw.evidenceIds ?? []), ...evidenceIdsFromBindings(bindings)])];
+  const assumptions = (raw.assumptions ?? []).map((item, index) => {
+    const statement = typeof item === "string" ? item : item?.statement;
+    return Object.freeze({
+      id: item?.id ?? stableId([target.id, "llm-assumption", String(index), statement ?? "missing"]),
+      statement: statement ?? "Planner did not state an assumption.",
+      rationale: item?.rationale ?? "LLM planning rationale",
+      confidence: item?.confidence ?? raw.confidence ?? 0.5,
+    });
+  });
   let formulaVersion = raw.formulaVersion;
   try {
     formulaVersion ??= getForecastRecipe(recipeId).formulaVersion;
@@ -92,7 +101,7 @@ function normalizeProposal(raw, targetContext) {
     formulaVersion,
     evidenceIds: Object.freeze([...evidenceIds]),
     inputBindings: bindings,
-    assumptions: raw.assumptions ?? [],
+    assumptions: Object.freeze(assumptions),
     sensitivities: raw.sensitivities ?? [],
     missingInputs: raw.missingInputs ?? [],
     conflicts: raw.conflicts ?? [],
@@ -267,7 +276,8 @@ export async function buildLlmPlanFirstForecasts({
       stableJson(companySpec),
       stableJson(allEvidence.map((item) => [item.id, item.publishedAt, item.value, item.rangeLow, item.rangeHigh])),
     ]);
-    let plannerResult = decisionCache?.get(cacheKey) ?? null;
+    const cachedDecision = decisionCache?.get(cacheKey) ?? null;
+    let plannerResult = cachedDecision ? { ...cachedDecision, cacheHit: true } : null;
     let iteration = 0;
     let failureReason = null;
     let validationByMetric = new Map();
@@ -284,6 +294,13 @@ export async function buildLlmPlanFirstForecasts({
             limits: appliedLimits,
             callTool: tools.invoke,
           }));
+          const reportedTokens = plannerResult?.usage?.totalTokens;
+          if (Number.isFinite(reportedTokens) && reportedTokens > appliedLimits.maxModelTokens) {
+            failureReason = `LLM token budget exhausted: ${reportedTokens} > ${appliedLimits.maxModelTokens}`;
+            validationByMetric = new Map([["company", [failureReason]]]);
+            plannerResult = null;
+            break;
+          }
           const rawPlans = Array.isArray(plannerResult) ? plannerResult : plannerResult?.plans;
           if (!Array.isArray(rawPlans)) {
             failureReason = "LLM planner response must contain a plans array";
