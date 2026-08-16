@@ -19,6 +19,8 @@
     "check:gates": "node scripts/run-forecast-models.mjs --check",
     "generate:workbooks": "npm run forecast:models && node scripts/generate-workbooks.mjs",
     "forecast": "node src/run.mjs",
+    "synthetic:generate": "node scripts/generate-synthetic.mjs",
+    "evaluate:augmentation": "node scripts/evaluate-augmentation.mjs",
     "setup:entry": "node scripts/setup-entry.mjs",
     "check:entry": "node scripts/check-entry.mjs",
     "check:forecasts": "node scripts/check-forecasts.mjs submission",

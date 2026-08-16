@@ -10,3 +10,4 @@ backtests/generated/
 entry.json
 submission/*.xlsx
 logs/
+synthetic/generated/

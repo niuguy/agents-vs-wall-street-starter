@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "frozenBeforeGeneration": true,
+  "seeds": [
+    {
+      "seedId": "real-hd-fy2026q1-net-sales",
+      "ticker": "HD",
+      "metricId": "HD.net_sales",
+      "period": "FY2026Q1",
+      "value": 41800,
+      "unit": "USDm",
+      "accountingBasis": "REPORTED",
+      "scope": "COMPANY",
+      "split": "TRAIN",
+      "parentEventId": "HD|2026-05-19|FINANCIAL_UPDATE",
+      "parentEvidenceId": "1e55afed90b2d99a49d0c01f",
+      "sourceLocator": "challenge/offline-data/home-depot/filings/2026-05-19__hd-us-20260519-q1-8k-2__1038586.md#L21"
+    },
+    {
+      "seedId": "real-adi-fy2026q2-adjusted-margin",
+      "ticker": "ADI",
+      "metricId": "ADI.adjusted_gross_margin",
+      "period": "FY2026Q2",
+      "value": 73,
+      "unit": "%",
+      "accountingBasis": "ADJUSTED",
+      "scope": "COMPANY",
+      "split": "TRAIN",
+      "parentEventId": "ADI|2026-05-20|FINANCIAL_UPDATE",
+      "parentEvidenceId": "3a97d3af828c526895d9a4d7",
+      "sourceLocator": "challenge/offline-data/analog-devices/filings/2026-05-20__adi-us-20260520-q2-8k__1040581.md#L48"
+    },
+    {
+      "seedId": "real-has-fy2026-operating-profit-guide",
+      "ticker": "LSE:HAS",
+      "metricId": "HAS.pre_exceptional_operating_profit",
+      "period": "FY2026",
+      "value": 46,
+      "unit": "GBPm",
+      "accountingBasis": "PRE_EXCEPTIONAL",
+      "scope": "COMPANY",
+      "split": "VALIDATION",
+      "parentEventId": "LSE:HAS|2026-07-10|FINANCIAL_UPDATE",
+      "parentEvidenceId": "9ced4c916871d9264c22b2f0",
+      "sourceLocator": "challenge/offline-data/hays/filings/2026-07-10__has-ln-20260710-q4-8k__1572805.md#L71"
+    },
+    {
+      "seedId": "real-de-fy2026q2-diluted-eps",
+      "ticker": "DE",
+      "metricId": "DE.diluted_eps",
+      "period": "FY2026Q2",
+      "value": 6.55,
+      "unit": "USD / share",
+      "accountingBasis": "GAAP",
+      "scope": "COMPANY",
+      "split": "TEST",
+      "parentEventId": "DE|2026-05-21|FINANCIAL_UPDATE",
+      "parentEvidenceId": "d4324e868cf8b9d4947295a1",
+      "sourceLocator": "challenge/offline-data/deere/filings/2026-05-21__de-us-20260521-q2-8k-2__1042168.md#L66"
+    }
+  ]
+}
