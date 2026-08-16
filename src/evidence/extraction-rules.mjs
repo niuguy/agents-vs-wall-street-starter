@@ -12,6 +12,10 @@ export function normalizeReportingPeriod(period) {
   if (match) return `FY${match[2]}Q${match[1]}`;
   match = compact.match(/^H([12])(20\d{2})$/);
   if (match) return `FY${match[2]}H${match[1]}`;
+  match = compact.match(/^H([12])FY(20\d{2})$/);
+  if (match) return `FY${match[2]}H${match[1]}`;
+  match = compact.match(/^FY(20\d{2})H([12])$/);
+  if (match) return `FY${match[1]}H${match[2]}`;
   match = compact.match(/^FY(20\d{2})$/);
   if (match) return `FY${match[1]}`;
   match = compact.match(/^FY(20\d{2})Q([1-4])$/);
@@ -92,6 +96,19 @@ function guidance({ rawValue, value, period, unit, accountingBasis, ...extra }) 
   };
 }
 
+function historicalComparison({ rawValue, value, period, unit, accountingBasis, ...extra }) {
+  return {
+    rawValue: String(rawValue),
+    value,
+    period,
+    unit,
+    accountingBasis,
+    evidenceType: "HISTORICAL_COMPARISON",
+    qualifier: "POINT",
+    ...extra,
+  };
+}
+
 function filingRelease(document) {
   return document.documentType === "FILING" && /q[1-4]-8k|h[12]-8k/.test(document.relativePath);
 }
@@ -132,11 +149,30 @@ const RULES = [
       }),
   },
   {
+    id: "hd-adjusted-eps-prior-comparison",
+    ticker: "HD",
+    metricId: "HD.adjusted_diluted_eps",
+    applies: filingRelease,
+    pattern: /Adjusted diluted earnings per share for the (?<quarter>first|second|third|fourth) quarter of fiscal (?<year>20\d{2}) were \$\d+(?:\.\d+)?, compared with adjusted diluted earnings per share of \$(?<value>\d+(?:\.\d+)?) in the same period of fiscal (?<priorYear>20\d{2})/gi,
+    build: ({ groups }) =>
+      historicalComparison({
+        rawValue: groups.value,
+        value: normalizeFinancialValue({
+          rawValue: groups.value,
+          sourceUnit: "USD / share",
+          targetUnit: "USD / share",
+        }),
+        period: quarterPeriod(groups.quarter, groups.priorYear),
+        unit: "USD / share",
+        accountingBasis: "ADJUSTED",
+      }),
+  },
+  {
     id: "hd-comparable-sales",
     ticker: "HD",
     metricId: "HD.comparable_sales",
     applies: filingRelease,
-    pattern: /Comparable sales for the (?<quarter>first|second|third|fourth) quarter of fiscal (?<year>20\d{2}) (?<direction>increased|decreased) (?<value>\d+(?:\.\d+)?)%/gi,
+    pattern: /Comparable sales for the (?<quarter>first|second|third|fourth) quarter of fiscal (?<year>20\d{2}) (?<direction>increased|decreased) (?<value>\d+(?:\.\d+)?)(?:%| percent)/gi,
     build: ({ groups }) => {
       const magnitude = normalizeFinancialValue({
         rawValue: groups.value,
@@ -358,7 +394,7 @@ const RULES = [
     ticker: "DE",
     metricId: "DE.net_sales_and_revenues",
     applies: filingRelease,
-    pattern: /Worldwide net sales and revenues (?:increased|decreased) \d+(?:\.\d+)? percent, to \$(?<value>\d+(?:\.\d+)?)\s*(?<scale>billion|million), for the (?<quarter>first|second|third|fourth) quarter of (?<year>20\d{2})/gi,
+    pattern: /(?:Worldwide )?net sales and revenues (?:increased|decreased|rose|declined) \d+(?:\.\d+)? percent, to \$(?<value>\d+(?:\.\d+)?)\s*(?<scale>billion|million), for the (?<quarter>first|second|third|fourth) quarter of (?<year>20\d{2})/gi,
     build: ({ groups }) =>
       actual({
         rawValue: groups.value,

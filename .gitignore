@@ -2,6 +2,7 @@ node_modules/
 __pycache__/
 *.py[cod]
 research/
+backtests/generated/
 .DS_Store
 .env
 .env.*

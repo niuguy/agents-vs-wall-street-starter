@@ -12,6 +12,8 @@
     "benchmark:retrieval": "node scripts/benchmark-retrieval.mjs",
     "extract:evidence": "node scripts/extract-evidence.mjs",
     "check:evidence": "node scripts/extract-evidence.mjs --check",
+    "backtest": "node scripts/run-backtest.mjs",
+    "check:backtest": "node scripts/run-backtest.mjs --baseline --check",
     "setup:entry": "node scripts/setup-entry.mjs",
     "check:entry": "node scripts/check-entry.mjs",
     "check:forecasts": "node scripts/check-forecasts.mjs submission",
